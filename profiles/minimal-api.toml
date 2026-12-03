@@ -1,0 +1,15 @@
+id = "minimal-api"
+name = "Minimal API"
+description = "Small HTTP API: single project, vertical slices, no layering ceremony"
+ecosystems = ["dotnet"]
+architecture = "vertical-slice"
+include_categories = ["*"]
+exclude_categories = ["frontend", "database"]
+exclude_standards = ["PES-ARCH-005", "PES-ARCH-003"]
+include_standards = ["PES-OBS-003"]
+tags = ["api", "backend"]
+testing = "unit + integration (WebApplicationFactory); architecture tests only for slice isolation"
+security = "baseline: auth fallback policy, validation, secure headers, secret scanning"
+performance = "async end-to-end; budgets documented in README when SLAs exist"
+documentation = ["README", "ADR", "OpenAPI"]
+agent_context = ["code-review", "testing", "backend-engineering", "security-audit"]

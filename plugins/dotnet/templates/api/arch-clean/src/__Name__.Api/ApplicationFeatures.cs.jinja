@@ -1,0 +1,22 @@
+using [[ Name ]].Api.Endpoints;
+using [[ Name ]].Application.Items;
+using [[ Name ]].Infrastructure;
+
+namespace [[ Name ]].Api;
+
+/// <summary>Composition root: the only place that wires application ports to infrastructure adapters (ARCH-005).</summary>
+internal static class ApplicationFeatures
+{
+    public static IServiceCollection AddApplicationFeatures(this IServiceCollection services)
+    {
+        services.AddSingleton<IItemRepository, InMemoryItemRepository>();
+        services.AddSingleton<ItemService>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapApplicationFeatures(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapItems();
+        return endpoints;
+    }
+}

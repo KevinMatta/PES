@@ -1,0 +1,31 @@
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+
+namespace [[ Name ]].Api.Telemetry;
+
+internal static class TelemetryExtensions
+{
+    /// <summary>
+    /// Traces ASP.NET Core requests and the service's own <see cref="ServiceTelemetry.Source"/>.
+    /// Spans are exported over OTLP only when OTEL_EXPORTER_OTLP_ENDPOINT is set, so local runs and tests stay quiet.
+    /// </summary>
+    public static IServiceCollection AddServiceTelemetry(this IServiceCollection services)
+    {
+        services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource.AddService("[[ name_kebab ]]"))
+            .WithTracing(tracing =>
+            {
+                tracing
+                    .AddAspNetCoreInstrumentation(options =>
+                        options.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal))
+                    .AddSource(ServiceTelemetry.SourceName);
+
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT")))
+                {
+                    tracing.AddOtlpExporter();
+                }
+            });
+
+        return services;
+    }
+}

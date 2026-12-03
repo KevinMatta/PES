@@ -1,0 +1,49 @@
+id = "python"
+name = "Python"
+version = "0.1.0"
+kind = "backend"
+languages = ["python"]
+tags = ["python", "backend"]
+detect = ["**/pyproject.toml"]
+
+[[tool]]
+name = "uv"
+min_major = 0
+purpose = "virtual environment, lockfile (uv.lock), dependency audit and task runner (uv sync, uv run, uv audit)"
+install_hint = "https://docs.astral.sh/uv/getting-started/installation/"
+
+[[tool]]
+name = "python"
+min_major = 3
+purpose = "Python 3.12+ interpreter (the scaffold pins 3.14 in .python-version; uv can download it)"
+install_hint = "https://www.python.org/downloads/ (or `uv python install 3.14`)"
+
+[[stack]]
+id = "python-service"
+description = "FastAPI service: pydantic validation, RFC 9457 problem details, deny-by-default bearer auth, JSON logs with request ids, health endpoint, built-in OpenAPI, ruff + mypy --strict + pytest"
+template = "templates/service"
+default_profile = "microservices"
+profiles = ["microservices", "minimal-api"]
+architectures = ["service", "vertical-slice"]
+setup = [["uv", "sync"]]
+verify = [["uv", "run", "ruff", "check"], ["uv", "run", "ruff", "format", "--check"], ["uv", "run", "mypy"], ["uv", "run", "pytest"]]
+
+[[stack]]
+id = "python-cli"
+description = "Command-line tool on stdlib argparse: layered commands, explicit exit codes, a single output module, ruff + mypy --strict + pytest (unit and subprocess tests)"
+template = "templates/cli"
+default_profile = "cli"
+profiles = ["cli"]
+architectures = ["layered-commands"]
+setup = [["uv", "sync"]]
+verify = [["uv", "run", "ruff", "check"], ["uv", "run", "ruff", "format", "--check"], ["uv", "run", "mypy"], ["uv", "run", "pytest"]]
+
+[[stack]]
+id = "python-data"
+description = "Typed data pipeline (data-processing) or handler pipeline worker (worker-service): golden-file and Hypothesis property tests, ruff + mypy --strict + pytest"
+template = "templates/data"
+default_profile = "data-processing"
+profiles = ["data-processing", "worker-service"]
+architectures = ["pipeline", "handler-pipeline"]
+setup = [["uv", "sync"]]
+verify = [["uv", "run", "ruff", "check"], ["uv", "run", "ruff", "format", "--check"], ["uv", "run", "mypy"], ["uv", "run", "pytest"]]

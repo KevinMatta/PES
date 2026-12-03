@@ -1,0 +1,42 @@
+"""Property tests: invariants that must hold for any delivery order, duplicates included."""
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from [[ name_snake ]].adapters.memory import (
+    InMemoryIdempotencyStore,
+    InMemoryLedger,
+    ListDeadLetterSink,
+)
+from [[ name_snake ]].handlers.order_created import OrderCreatedHandler
+from [[ name_snake ]].messages import Message
+from [[ name_snake ]].pipeline import HandlerPipeline
+
+messages = st.builds(
+    Message,
+    id=st.sampled_from(["m1", "m2", "m3", "m4"]),
+    type=st.just("order.created"),
+    payload=st.fixed_dictionaries(
+        {"order_id": st.just("o"), "quantity": st.just("2"), "unit_price_cents": st.just("5")}
+    ),
+)
+
+
+@given(st.lists(messages))
+def test_each_message_id_is_handled_at_most_once(delivered: list[Message]) -> None:
+    ledger = InMemoryLedger()
+    calls: list[str] = []
+
+    class Recording(OrderCreatedHandler):
+        def handle(self, message: Message) -> None:
+            calls.append(message.id)
+            super().handle(message)
+
+    pipeline = HandlerPipeline(
+        {"order.created": Recording(ledger)}, InMemoryIdempotencyStore(), ListDeadLetterSink()
+    )
+
+    for message in delivered:
+        pipeline.process(message)
+
+    assert sorted(calls) == sorted({m.id for m in delivered})

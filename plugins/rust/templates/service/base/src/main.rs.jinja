@@ -1,0 +1,24 @@
+#![forbid(unsafe_code)]
+
+use tokio::net::TcpListener;
+
+use [[ name_snake ]]::config::Config;
+use [[ name_snake ]]::http::{self, AppState};
+use [[ name_snake ]]::{shutdown, telemetry};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    telemetry::init()?;
+    let config = Config::from_env()?;
+    let listener = TcpListener::bind(config.addr).await?;
+    tracing::info!(addr = %config.addr, "listening");
+    let server = axum::serve(listener, http::router(AppState::default()));
+    server
+        .with_graceful_shutdown(async {
+            shutdown::signal().await;
+            tracing::info!("shutdown signal received, draining requests");
+        })
+        .await?;
+    tracing::info!("server stopped");
+    Ok(())
+}

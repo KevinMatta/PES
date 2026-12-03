@@ -1,0 +1,67 @@
+using System.Net;
+using System.Net.Http.Json;
+
+namespace [[ Name ]].Api.Tests;
+
+public sealed class ModulesEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private sealed record Item(Guid Id, string Name, int Quantity);
+
+    private sealed record Order(Guid Id, Guid ItemId, int Quantity);
+
+    [Fact]
+    public async Task Module_endpoints_require_authentication()
+    {
+        using var client = factory.CreateAnonymousClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var items = await client.GetAsync("/api/items", cancellationToken);
+        using var orders = await client.GetAsync($"/api/orders/{Guid.NewGuid()}", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, items.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, orders.StatusCode);
+    }
+
+    [Fact]
+    public async Task Order_for_an_existing_catalog_item_is_placed()
+    {
+        using var client = factory.CreateAuthenticatedClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var createdItem = await client.PostAsJsonAsync("/api/items", new { Name = "widget", Quantity = 3 }, cancellationToken);
+        var item = await createdItem.Content.ReadFromJsonAsync<Item>(cancellationToken);
+        Assert.NotNull(item);
+
+        using var placed = await client.PostAsJsonAsync("/api/orders", new { ItemId = item.Id, Quantity = 2 }, cancellationToken);
+        var order = await placed.Content.ReadFromJsonAsync<Order>(cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
+        Assert.NotNull(order);
+        using var fetched = await client.GetAsync($"/api/orders/{order.Id}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
+    }
+
+    [Fact]
+    public async Task Order_for_an_unknown_catalog_item_is_rejected()
+    {
+        using var client = factory.CreateAuthenticatedClient();
+
+        using var response = await client.PostAsJsonAsync("/api/orders", new { ItemId = Guid.NewGuid(), Quantity = 1 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Invalid_requests_are_rejected_with_validation_problem_details()
+    {
+        using var client = factory.CreateAuthenticatedClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var item = await client.PostAsJsonAsync("/api/items", new { Name = "", Quantity = 0 }, cancellationToken);
+        using var order = await client.PostAsJsonAsync("/api/orders", new { Quantity = 0 }, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, item.StatusCode);
+        Assert.Equal("application/problem+json", item.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.BadRequest, order.StatusCode);
+    }
+}

@@ -1,0 +1,44 @@
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Api.Tests.Architecture;
+
+/// <summary>Dependency rules for the vertical-slice layout (ARCH-001, ARCH-006).</summary>
+public sealed class ArchitectureTests
+{
+    private static readonly ArchModel Api = new ArchLoader().LoadAssemblies(typeof(Program).Assembly).Build();
+
+    [Fact]
+    public void Feature_slices_do_not_depend_on_each_other()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Api.Features.(*)").Should().NotDependOnEachOther();
+
+        ArchRuleAssert.Holds(rule, Api);
+    }
+
+    [Fact]
+    public void Feature_slices_are_free_of_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Api.Features.(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Api);
+    }
+
+    [Fact]
+    public void Features_do_not_depend_on_host_security_plumbing()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(@"^[[ Name ]]\.Api\.Features(\..*)?$")
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^[[ Name ]]\.Api\.Security(\..*)?$");
+
+        ArchRuleAssert.Holds(rule, Api);
+    }
+
+    [Fact]
+    public void Feature_types_are_discovered()
+    {
+        Assert.Contains(Api.Types, type => type.Namespace.FullName.StartsWith("[[ Name ]].Api.Features.", StringComparison.Ordinal));
+    }
+}

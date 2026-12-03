@@ -1,0 +1,90 @@
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Api.Tests.Architecture;
+
+/// <summary>
+/// Dependency direction for the clean layout: Api -> Infrastructure -> Application -> Domain (ARCH-001, ARCH-006).
+/// Project references already make the inward direction a build error; these rules also catch namespace-level
+/// leaks (web framework types in the inner layers, endpoints talking to adapters) and cycles.
+/// </summary>
+public sealed class ArchitectureTests
+{
+    private const string DomainLayer = @"^[[ Name ]]\.Domain(\..*)?$";
+    private const string ApplicationLayer = @"^[[ Name ]]\.Application(\..*)?$";
+    private const string InfrastructureLayer = @"^[[ Name ]]\.Infrastructure(\..*)?$";
+    private const string ApiLayer = @"^[[ Name ]]\.Api(\..*)?$";
+    private const string EndpointsNamespace = @"^[[ Name ]]\.Api\.Endpoints(\..*)?$";
+    private const string WebFramework = @"^Microsoft\.AspNetCore(\..*)?$";
+
+    private static readonly ArchModel Solution = new ArchLoader().LoadAssemblies(
+        typeof([[ Name ]].Domain.Items.Item).Assembly,
+        typeof([[ Name ]].Application.Items.ItemService).Assembly,
+        typeof([[ Name ]].Infrastructure.InMemoryItemRepository).Assembly,
+        typeof(Program).Assembly).Build();
+
+    [Fact]
+    public void Domain_depends_on_no_other_layer()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(DomainLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{ApplicationLayer}|{InfrastructureLayer}|{ApiLayer}");
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Domain_and_Application_do_not_depend_on_the_web_framework()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching($"{DomainLayer}|{ApplicationLayer}")
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(WebFramework);
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Application_does_not_depend_on_Infrastructure_or_Api()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(ApplicationLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{InfrastructureLayer}|{ApiLayer}");
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Infrastructure_does_not_depend_on_Api()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(InfrastructureLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(ApiLayer);
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Endpoints_use_application_services_not_infrastructure_adapters()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(EndpointsNamespace)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(InfrastructureLayer);
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Layers_are_free_of_dependency_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Every_layer_is_discovered()
+    {
+        foreach (var layer in new[] { "Domain", "Application", "Infrastructure", "Api" })
+        {
+            Assert.Contains(Solution.Types, type => type.Namespace.FullName.StartsWith($"[[ Name ]].{layer}", StringComparison.Ordinal));
+        }
+    }
+}

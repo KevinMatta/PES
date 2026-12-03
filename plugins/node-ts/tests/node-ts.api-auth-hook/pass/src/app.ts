@@ -1,0 +1,1 @@
+registerAuth(app, authenticate);

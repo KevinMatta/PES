@@ -1,0 +1,2 @@
+class Create:
+    name: str

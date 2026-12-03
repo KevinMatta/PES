@@ -1,0 +1,17 @@
+using [[ Name ]].Worker.Hosting;
+
+if (args.Contains("--healthcheck", StringComparer.Ordinal))
+{
+    // Container/orchestrator probe: exit code 0 when the running worker published a fresh, non-failing health report.
+    return HealthFileProbe.Run(args);
+}
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddWorker(builder.Configuration);
+
+using var host = builder.Build();
+await host.RunAsync();
+return 0;
+
+/// <summary>Entry point marker so tests can reference the host assembly.</summary>
+public partial class Program;

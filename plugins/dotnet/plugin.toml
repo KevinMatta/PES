@@ -1,0 +1,43 @@
+id = "dotnet"
+name = ".NET"
+version = "0.1.0"
+kind = "backend"
+languages = ["csharp"]
+tags = ["dotnet", "backend"]
+detect = ["**/*.slnx", "**/*.sln", "**/*.csproj"]
+
+[[tool]]
+name = "dotnet"
+min_major = 10
+purpose = "restore, build, test, format and Roslyn analyzers"
+install_hint = "https://dotnet.microsoft.com/download"
+
+[[stack]]
+id = "dotnet-api"
+description = "ASP.NET Core Web API on .NET 10: secure-by-default scaffold, OpenAPI, health checks, xUnit integration and architecture tests"
+template = "templates/api"
+default_profile = "minimal-api"
+profiles = ["minimal-api", "modular-monolith", "enterprise-application", "microservices"]
+architectures = ["vertical-slice", "modular-monolith", "clean", "service"]
+setup = [["dotnet", "restore"]]
+verify = [["dotnet", "build", "--no-restore"], ["dotnet", "test", "--no-build"]]
+
+[[stack]]
+id = "dotnet-worker"
+description = "Generic Host worker service on .NET 10: queue abstraction, idempotent handler pipeline, retries and dead letters, graceful shutdown, health reporting, unit and integration tests"
+template = "templates/worker"
+default_profile = "worker-service"
+profiles = ["worker-service"]
+architectures = ["handler-pipeline"]
+setup = [["dotnet", "restore"]]
+verify = [["dotnet", "build", "--no-restore"], ["dotnet", "test", "--no-build"]]
+
+[[stack]]
+id = "dotnet-cli"
+description = "Command line tool on .NET 10: System.CommandLine presentation layer over a parser-free command layer, exit codes, command and executable tests"
+template = "templates/cli"
+default_profile = "cli"
+profiles = ["cli"]
+architectures = ["layered-commands"]
+setup = [["dotnet", "restore"]]
+verify = [["dotnet", "build", "--no-restore"], ["dotnet", "test", "--no-build"]]

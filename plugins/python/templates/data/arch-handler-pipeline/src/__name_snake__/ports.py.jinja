@@ -1,0 +1,29 @@
+"""Ports the pipeline and worker depend on. Adapters implement them (see `adapters/`)."""
+
+from typing import Protocol
+
+from [[ name_snake ]].messages import Message
+
+
+class MessageSource(Protocol):
+    def poll(self, timeout: float) -> Message | None:
+        """Return the next message, or None when nothing arrived within `timeout` seconds."""
+        ...
+
+    def ack(self, message: Message) -> None: ...
+
+
+class IdempotencyStore(Protocol):
+    def seen(self, message_id: str) -> bool: ...
+
+    def mark(self, message_id: str) -> None: ...
+
+
+class DeadLetterSink(Protocol):
+    def put(self, message: Message, reason: str) -> None: ...
+
+
+class Ledger(Protocol):
+    """Where the demo handler records its effect; stands in for a database or downstream API."""
+
+    def record(self, order_id: str, total_cents: int) -> None: ...

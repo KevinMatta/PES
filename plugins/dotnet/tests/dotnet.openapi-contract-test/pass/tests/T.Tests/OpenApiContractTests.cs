@@ -1,0 +1,1 @@
+namespace T; public sealed class OpenApiContractTests { string p = "/openapi/v1.json"; }

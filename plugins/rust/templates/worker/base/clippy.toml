@@ -1,0 +1,11 @@
+# Thresholds for the clippy lints enabled in Cargo.toml ([lints.clippy]).
+cognitive-complexity-threshold = 10
+excessive-nesting-threshold = 4
+too-many-arguments-threshold = 5
+too-many-lines-threshold = 60
+
+# unwrap/expect/dbg/print are denied in production code but allowed inside tests.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true

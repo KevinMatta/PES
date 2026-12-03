@@ -1,0 +1,23 @@
+using System.Collections.Concurrent;
+using [[ Name ]].Modules.Orders.Domain;
+
+namespace [[ Name ]].Modules.Orders.Infrastructure;
+
+internal sealed class InMemoryOrderRepository : IOrderRepository
+{
+    private readonly ConcurrentDictionary<Guid, Order> _orders = new();
+
+    public Task<Order> AddAsync(Guid itemId, int quantity, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var order = new Order(Guid.NewGuid(), itemId, quantity);
+        _orders[order.Id] = order;
+        return Task.FromResult(order);
+    }
+
+    public Task<Order?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_orders.GetValueOrDefault(id));
+    }
+}

@@ -1,0 +1,28 @@
+namespace [[ Name ]].Api;
+
+/// <summary>
+/// Container health probe used by the Dockerfile HEALTHCHECK: `dotnet [[ Name ]].Api.dll --healthcheck`.
+/// The runtime image has no curl or wget, so the service probes itself. Exit code 0 means healthy.
+/// </summary>
+internal static class HealthProbe
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
+
+    public static async Task<int> RunAsync()
+    {
+        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")?.Split(';', ',')[0];
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{(string.IsNullOrWhiteSpace(port) ? "8080" : port)}/health");
+        using var invoker = new HttpMessageInvoker(new SocketsHttpHandler());
+        using var timeout = new CancellationTokenSource(Timeout);
+
+        try
+        {
+            using var response = await invoker.SendAsync(request, timeout.Token);
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            return 1;
+        }
+    }
+}

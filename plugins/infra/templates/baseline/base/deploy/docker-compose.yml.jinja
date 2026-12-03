@@ -1,0 +1,22 @@
+# Local run only. Production uses deploy/k8s. Start: docker compose -f deploy/docker-compose.yml up
+name: [[ name_kebab ]]
+services:
+  app:
+    # Replace with your registry and an immutable tag (never :latest). `build` lets compose build it locally from deploy/Dockerfile.
+    image: ghcr.io/example/[[ name_kebab ]]:0.1.0
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped

@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+# Build context is this directory. Build: docker build -t [[ name_kebab ]]:local .
+# Base images are pinned to exact tags (DEP-005); bump them together with the SDK/runtime and review with `docker scout` or trivy.
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props CodeMetricsConfig.txt .editorconfig ./
+COPY src/[[ Name ]].Api/[[ Name ]].Api.csproj src/[[ Name ]].Api/packages.lock.json src/[[ Name ]].Api/
+RUN dotnet restore src/[[ Name ]].Api/[[ Name ]].Api.csproj --locked-mode
+COPY src/ src/
+RUN dotnet publish src/[[ Name ]].Api/[[ Name ]].Api.csproj --configuration Release --no-restore --output /app/publish /p:UseAppHost=false
+
+# The chiseled runtime image has no shell or package manager and already contains the unprivileged `app` user.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled AS final
+WORKDIR /app
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    DOTNET_EnableDiagnostics=0
+EXPOSE 8080
+COPY --from=build /app/publish ./
+USER $APP_UID
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["dotnet", "[[ Name ]].Api.dll", "--healthcheck"]
+ENTRYPOINT ["dotnet", "[[ Name ]].Api.dll"]

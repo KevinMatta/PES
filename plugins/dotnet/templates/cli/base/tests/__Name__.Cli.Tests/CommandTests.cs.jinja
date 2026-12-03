@@ -1,0 +1,63 @@
+using [[ Name ]].Cli.Commands;
+
+namespace [[ Name ]].Cli.Tests;
+
+/// <summary>Command layer tests: no parser and no console, only a request, captured writers and the exit code.</summary>
+public sealed class CommandTests : IDisposable
+{
+    private readonly StringWriter _output = new();
+    private readonly StringWriter _error = new();
+
+    public void Dispose()
+    {
+        _output.Dispose();
+        _error.Dispose();
+    }
+
+    private CommandContext Context => new(_output, _error);
+
+    [Fact]
+    public void Greet_prints_the_greeting_and_succeeds()
+    {
+        var exitCode = GreetCommand.Execute(new GreetRequest("Ada", Shout: false), Context);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal($"Hello, Ada!{Environment.NewLine}", _output.ToString());
+    }
+
+    [Fact]
+    public void Greet_shouts_on_request()
+    {
+        GreetCommand.Execute(new GreetRequest("Ada", Shout: true), Context);
+
+        Assert.Equal($"HELLO, ADA!{Environment.NewLine}", _output.ToString());
+    }
+
+    [Fact]
+    public void Greet_rejects_a_blank_name_with_the_usage_exit_code()
+    {
+        var exitCode = GreetCommand.Execute(new GreetRequest("  ", Shout: false), Context);
+
+        Assert.Equal(ExitCodes.Usage, exitCode);
+        Assert.Empty(_output.ToString());
+        Assert.Contains("must not be blank", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sum_prints_the_total()
+    {
+        var exitCode = SumCommand.Execute(new SumRequest([1.5, 2, 3.5]), Context);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal($"7{Environment.NewLine}", _output.ToString());
+    }
+
+    [Fact]
+    public void Sum_reports_an_overflow_as_a_failure()
+    {
+        var exitCode = SumCommand.Execute(new SumRequest([double.MaxValue, double.MaxValue]), Context);
+
+        Assert.Equal(ExitCodes.Failure, exitCode);
+        Assert.Contains("not a finite number", _error.ToString(), StringComparison.Ordinal);
+    }
+}

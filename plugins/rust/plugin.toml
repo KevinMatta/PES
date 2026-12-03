@@ -1,0 +1,48 @@
+id = "rust"
+name = "Rust"
+version = "0.1.0"
+kind = "backend"
+languages = ["rust"]
+tags = ["rust", "backend"]
+detect = ["**/Cargo.toml"]
+
+[[tool]]
+name = "cargo"
+min_major = 1
+purpose = "build, test, clippy, rustfmt (edition 2024, Rust 1.88 or newer)"
+install_hint = "https://rustup.rs"
+
+[[tool]]
+name = "cargo-audit"
+purpose = "RustSec advisory scan of Cargo.lock (`cargo install cargo-audit --locked`)"
+install_hint = "https://crates.io/crates/cargo-audit"
+
+[[stack]]
+id = "rust-cli"
+description = "Rust command-line tool: clap derive, command layer separated from parsing and output, typed errors mapped to exit codes, binary integration tests"
+template = "templates/cli"
+default_profile = "cli"
+profiles = ["cli"]
+architectures = ["layered-commands"]
+setup = [["cargo", "fetch"]]
+verify = [["cargo", "fmt", "--check"], ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ["cargo", "test"]]
+
+[[stack]]
+id = "rust-service"
+description = "Rust HTTP service on axum and tokio: health endpoint, tracing logs, graceful shutdown, input validation, RFC 9457 problem details, oneshot tests"
+template = "templates/service"
+default_profile = "microservices"
+profiles = ["microservices"]
+architectures = ["service"]
+setup = [["cargo", "fetch"]]
+verify = [["cargo", "fmt", "--check"], ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ["cargo", "test"]]
+
+[[stack]]
+id = "rust-worker"
+description = "Rust background worker: tokio handler loop over a queue trait with retries, dead letters, idempotent handlers and graceful shutdown (profile worker-service); typed iterator pipeline with golden-file tests (profile data-processing, use --profile data-processing)"
+template = "templates/worker"
+default_profile = "worker-service"
+profiles = ["worker-service", "data-processing"]
+architectures = ["handler-pipeline", "pipeline"]
+setup = [["cargo", "fetch"]]
+verify = [["cargo", "fmt", "--check"], ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ["cargo", "test"]]

@@ -1,0 +1,10 @@
+namespace [[ Name ]].Api.Features.Items;
+
+internal static class GetItem
+{
+    public static async Task<IResult> HandleAsync(Guid id, IItemStore store, CancellationToken cancellationToken)
+    {
+        var item = await store.FindAsync(id, cancellationToken);
+        return item is null ? TypedResults.NotFound() : TypedResults.Ok(item);
+    }
+}

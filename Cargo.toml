@@ -1,0 +1,61 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pes-core",
+    "crates/pes-assets",
+    "crates/pes-standards",
+    "crates/pes-plugin",
+    "crates/pes-runner",
+    "crates/pes-generate",
+    "crates/pes-agents",
+    "crates/pes-context",
+    "crates/pes-migrate",
+    "crates/pes-workspace",
+    "crates/pes-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.80"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+clap = { version = "4", features = ["derive"] }
+semver = { version = "1", features = ["serde"] }
+regex = "1"
+globset = "0.4"
+ignore = "0.4"
+walkdir = "2"
+minijinja = "2"
+include_dir = "0.7"
+sha2 = "0.10"
+tempfile = "3"
+which = "8"
+
+pes-core = { path = "crates/pes-core" }
+pes-assets = { path = "crates/pes-assets" }
+pes-standards = { path = "crates/pes-standards" }
+pes-plugin = { path = "crates/pes-plugin" }
+pes-runner = { path = "crates/pes-runner" }
+pes-generate = { path = "crates/pes-generate" }
+pes-agents = { path = "crates/pes-agents" }
+pes-context = { path = "crates/pes-context" }
+pes-migrate = { path = "crates/pes-migrate" }
+pes-workspace = { path = "crates/pes-workspace" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"

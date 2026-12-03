@@ -1,0 +1,1 @@
+{ "budgets": [ { "type": "initial", "maximumWarning": "350kB", "maximumError": "600kB" }, { "type": "anyComponentStyle", "maximumWarning": "2kB", "maximumError": "4kB" } ] }

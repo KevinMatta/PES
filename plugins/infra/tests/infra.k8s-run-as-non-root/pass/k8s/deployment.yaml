@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: ghcr.io/example/app:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 100m}
+            limits: {cpu: 500m}
+          livenessProbe: {httpGet: {path: /health, port: 8080}}
+          readinessProbe: {httpGet: {path: /health, port: 8080}}

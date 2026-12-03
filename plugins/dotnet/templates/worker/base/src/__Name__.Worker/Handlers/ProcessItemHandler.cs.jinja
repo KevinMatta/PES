@@ -1,0 +1,20 @@
+using [[ Name ]].Worker.Abstractions;
+
+namespace [[ Name ]].Worker.Handlers;
+
+/// <summary>Sample handler for "item.process". Replace its body with real work; keep the effect repeatable (upsert, not append).</summary>
+public sealed partial class ProcessItemHandler(IItemLedger ledger, ILogger<ProcessItemHandler> logger) : IMessageHandler
+{
+    public const string Type = "item.process";
+
+    public string MessageType => Type;
+
+    public async Task HandleAsync(QueueMessage message, CancellationToken cancellationToken)
+    {
+        await ledger.RecordAsync(message.Payload, cancellationToken);
+        LogProcessed(message.Payload, message.Id);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Processed item {ItemId} from message {MessageId}")]
+    private partial void LogProcessed(string itemId, string messageId);
+}

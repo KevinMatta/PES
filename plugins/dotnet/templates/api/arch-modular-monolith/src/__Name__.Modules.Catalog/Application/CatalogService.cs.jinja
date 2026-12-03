@@ -1,0 +1,22 @@
+using [[ Name ]].Modules.Catalog.Contracts;
+using [[ Name ]].Modules.Catalog.Domain;
+
+namespace [[ Name ]].Modules.Catalog.Application;
+
+internal sealed class CatalogService(IItemRepository items) : ICatalogApi
+{
+    public Task<Item> CreateAsync(string name, int quantity, CancellationToken cancellationToken)
+        => items.AddAsync(name.Trim(), quantity, cancellationToken);
+
+    public Task<Item?> FindAsync(Guid id, CancellationToken cancellationToken)
+        => items.FindAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<Item>> ListAsync(CancellationToken cancellationToken)
+        => items.ListAsync(cancellationToken);
+
+    public async Task<CatalogItem?> FindItemAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var item = await items.FindAsync(id, cancellationToken);
+        return item is null ? null : new CatalogItem(item.Id, item.Name);
+    }
+}

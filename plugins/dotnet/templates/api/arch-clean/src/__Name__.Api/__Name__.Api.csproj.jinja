@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <ItemGroup Label="Composition root: the only project that references Infrastructure">
+    <ProjectReference Include="..\[[ Name ]].Application\[[ Name ]].Application.csproj" />
+    <ProjectReference Include="..\[[ Name ]].Infrastructure\[[ Name ]].Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="[[ Name ]].Api" />
+    <Using Include="[[ Name ]].Api.Security" />
+  </ItemGroup>
+
+</Project>

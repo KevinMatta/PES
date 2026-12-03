@@ -1,0 +1,26 @@
+using System.Globalization;
+using [[ Name ]].Cli.Core;
+
+namespace [[ Name ]].Cli.Commands;
+
+public sealed record SumRequest(IReadOnlyList<double> Numbers);
+
+public static class SumCommand
+{
+    public static int Execute(SumRequest request, CommandContext context)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(context);
+
+        try
+        {
+            context.Out.WriteLine(Calculator.Sum([.. request.Numbers]).ToString(CultureInfo.InvariantCulture));
+            return ExitCodes.Success;
+        }
+        catch (OverflowException exception)
+        {
+            context.Error.WriteLine($"sum: {exception.Message}");
+            return ExitCodes.Failure;
+        }
+    }
+}

@@ -1,0 +1,10 @@
+"""Message handlers. A handler does one thing, is idempotent, and signals failures with
+`TransientError` (retry) or `PermanentError` (dead-letter)."""
+
+from typing import Protocol
+
+from [[ name_snake ]].messages import Message
+
+
+class Handler(Protocol):
+    def handle(self, message: Message) -> None: ...

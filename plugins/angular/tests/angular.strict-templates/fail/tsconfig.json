@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true
+  },
+  "angularCompilerOptions": {
+    "strictInjectionParameters": true
+  }
+}

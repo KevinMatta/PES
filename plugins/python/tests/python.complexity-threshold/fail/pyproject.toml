@@ -1,0 +1,2 @@
+[tool.ruff.lint.mccabe]
+max-complexity = 15

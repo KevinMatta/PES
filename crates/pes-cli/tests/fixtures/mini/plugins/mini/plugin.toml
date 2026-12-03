@@ -1,0 +1,13 @@
+id = "mini"
+name = "Mini"
+version = "0.1.0"
+kind = "backend"
+tags = ["mini"]
+detect = ["**/*.mini"]
+
+[[stack]]
+id = "mini-app"
+description = "Test stack"
+template = "templates/app"
+default_profile = "mini-profile"
+profiles = ["mini-profile"]

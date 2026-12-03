@@ -1,0 +1,23 @@
+# 1. Record architecture decisions
+
+Date: (set when the project was created)
+
+## Status
+
+Accepted
+
+## Context
+
+[[ Name ]] needs a lightweight, durable record of architectural decisions so that people and
+AI agents do not re-derive them or silently invent alternatives.
+
+## Decision
+
+We record every relevant architectural decision as an ADR in `docs/adr/` using
+`docs/adr/template.md`. A deviation from a PES default standard is recorded both here and in
+`.pes/exceptions.toml` (with a reason).
+
+## Consequences
+
+Decisions are discoverable in the repository and reviewable in pull requests. Superseded
+decisions stay in the log with their status updated.

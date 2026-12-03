@@ -1,0 +1,103 @@
+using System.Reflection;
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Api.Tests.Architecture;
+
+/// <summary>Module isolation and layering rules for the modular monolith (ARCH-001, ARCH-006).</summary>
+public sealed class ArchitectureTests
+{
+    private const string ModuleInternals = @"^[[ Name ]]\.Modules\.[^.]+\.(Domain|Application|Infrastructure|Endpoints)(\..*)?$";
+    private const string WebFramework = @"^Microsoft\.AspNetCore(\..*)?$";
+    private const string DomainLayer = @"^[[ Name ]]\.Modules\.[^.]+\.Domain(\..*)?$";
+    private const string ApplicationLayer = @"^[[ Name ]]\.Modules\.[^.]+\.Application(\..*)?$";
+    private const string InfrastructureLayer = @"^[[ Name ]]\.Modules\.[^.]+\.Infrastructure(\..*)?$";
+    private const string EndpointsLayer = @"^[[ Name ]]\.Modules\.[^.]+\.Endpoints(\..*)?$";
+
+    private static readonly Assembly Host = typeof(Program).Assembly;
+    private static readonly Assembly CatalogModuleAssembly = typeof([[ Name ]].Modules.Catalog.CatalogModule).Assembly;
+    private static readonly Assembly CatalogContractsAssembly = typeof([[ Name ]].Modules.Catalog.Contracts.ICatalogApi).Assembly;
+    private static readonly Assembly OrdersModuleAssembly = typeof([[ Name ]].Modules.Orders.OrdersModule).Assembly;
+    private static readonly Assembly OrdersContractsAssembly = typeof([[ Name ]].Modules.Orders.Contracts.IOrdersApi).Assembly;
+
+    private static readonly ArchModel Solution = new ArchLoader().LoadAssemblies(
+        Host,
+        CatalogModuleAssembly,
+        CatalogContractsAssembly,
+        OrdersModuleAssembly,
+        OrdersContractsAssembly).Build();
+
+    [Fact]
+    public void Orders_module_uses_Catalog_only_through_its_contract()
+    {
+        IArchRule rule = Types().That().ResideInAssembly(OrdersModuleAssembly)
+            .Should().NotDependOnAny(Types().That().ResideInAssembly(CatalogModuleAssembly));
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Catalog_module_does_not_depend_on_Orders_module()
+    {
+        IArchRule rule = Types().That().ResideInAssembly(CatalogModuleAssembly)
+            .Should().NotDependOnAny(Types().That().ResideInAssembly(OrdersModuleAssembly, OrdersContractsAssembly));
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Contracts_do_not_depend_on_implementations_or_the_web_framework()
+    {
+        IArchRule rule = Types().That().ResideInAssembly(CatalogContractsAssembly, OrdersContractsAssembly)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{ModuleInternals}|{WebFramework}");
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Host_does_not_reach_into_module_internals()
+    {
+        IArchRule rule = Types().That().ResideInAssembly(Host)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(ModuleInternals);
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Domain_does_not_depend_on_Infrastructure_Application_or_Endpoints()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(DomainLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{InfrastructureLayer}|{ApplicationLayer}|{EndpointsLayer}");
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Domain_does_not_depend_on_the_web_framework()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(DomainLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(WebFramework);
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Application_does_not_depend_on_Infrastructure_or_Endpoints()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(ApplicationLayer)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{InfrastructureLayer}|{EndpointsLayer}");
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+
+    [Fact]
+    public void Layers_and_modules_are_free_of_dependency_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Modules.(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Solution);
+    }
+}

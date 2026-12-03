@@ -1,0 +1,40 @@
+using System.ComponentModel.DataAnnotations;
+using [[ Name ]].Api.Domain;
+using [[ Name ]].Api.Telemetry;
+
+namespace [[ Name ]].Api.Endpoints;
+
+/// <summary>Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.</summary>
+public sealed record CreateItemRequest(
+    [property: Required, StringLength(100, MinimumLength = 1)] string Name,
+    [property: Range(1, 1000)] int Quantity);
+
+internal static class ItemsEndpoints
+{
+    public static IEndpointRouteBuilder MapItems(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/items").WithTags("Items");
+        group.MapGet("/", ListAsync).Produces<IReadOnlyList<Item>>();
+        group.MapGet("/{id:guid}", GetAsync).Produces<Item>().Produces(StatusCodes.Status404NotFound);
+        group.MapPost("/", CreateAsync).Produces<Item>(StatusCodes.Status201Created).ProducesValidationProblem();
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListAsync(IItemStore store, CancellationToken cancellationToken)
+        => TypedResults.Ok(await store.ListAsync(cancellationToken));
+
+    private static async Task<IResult> GetAsync(Guid id, IItemStore store, CancellationToken cancellationToken)
+    {
+        var item = await store.FindAsync(id, cancellationToken);
+        return item is null ? TypedResults.NotFound() : TypedResults.Ok(item);
+    }
+
+    private static async Task<IResult> CreateAsync(CreateItemRequest request, IItemStore store, CancellationToken cancellationToken)
+    {
+        // Business span: appears in traces next to the ASP.NET Core request span.
+        using var activity = ServiceTelemetry.Source.StartActivity("items.create");
+        var item = await store.AddAsync(request.Name.Trim(), request.Quantity, cancellationToken);
+        activity?.SetTag("item.id", item.Id);
+        return TypedResults.Created($"/api/items/{item.Id}", item);
+    }
+}

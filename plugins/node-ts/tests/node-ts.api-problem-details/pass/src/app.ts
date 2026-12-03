@@ -1,0 +1,1 @@
+registerProblemHandlers(app);

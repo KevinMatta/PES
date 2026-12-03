@@ -1,0 +1,30 @@
+"""`count`: lines, words and bytes of a file, read in a streaming fashion."""
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from [[ name_snake ]].errors import CommandError
+
+
+@dataclass(frozen=True, slots=True)
+class Counts:
+    lines: int
+    words: int
+    bytes: int
+
+    def as_dict(self) -> dict[str, int]:
+        return asdict(self)
+
+
+def count(path: Path) -> Counts:
+    """Count `path`. Raises CommandError when it cannot be read."""
+    lines = words = size = 0
+    try:
+        with path.open("rb") as handle:
+            for line in handle:
+                lines += 1
+                words += len(line.split())
+                size += len(line)
+    except OSError as exc:
+        raise CommandError(f"cannot read {path}: {exc.strerror}") from exc
+    return Counts(lines=lines, words=words, bytes=size)

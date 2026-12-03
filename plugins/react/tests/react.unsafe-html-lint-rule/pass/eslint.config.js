@@ -1,0 +1,1 @@
+export default [{ rules: { 'no-restricted-syntax': ['error', { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']" }, { selector: 'AssignmentExpression[left.property.name=/^innerHTML$/]' }] } }];

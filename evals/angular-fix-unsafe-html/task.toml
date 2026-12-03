@@ -1,0 +1,36 @@
+id = "angular-fix-unsafe-html"
+title = "Stop rendering user comments as HTML"
+stack = "angular"
+profile = "frontend-app"
+prompt = """
+`src/app/features/comments/comment-list.component.ts` renders user-provided comment content through `[innerHTML]` and
+logs to the console. Comments are plain text written by untrusted users. Render them safely (as text, relying on
+Angular's default escaping, not by bypassing the sanitizer), remove the console usage, and add a spec proving that
+markup such as `<img src=x onerror=alert(1)>` is displayed as text and creates no element.
+"""
+
+[[assert]]
+id = "eval.no-unsafe-html"
+standard = "EVAL"
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,html}"
+pattern = "innerHTML|bypassSecurityTrust"
+exclude = ["**/*.spec.ts"]
+message = "innerHTML or a sanitizer bypass is still used in src/."
+
+[[assert]]
+id = "eval.no-console"
+standard = "EVAL"
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = 'console\.'
+exclude = ["**/*.spec.ts"]
+message = "console usage remains in src/."
+
+[[assert]]
+id = "eval.xss-spec"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/app/features/comments/*.spec.ts"
+pattern = "onerror"
+message = "No spec covers a markup payload such as <img onerror>."

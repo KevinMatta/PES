@@ -1,0 +1,21 @@
+# [[ Name ]]
+
+Multi-part project generated with PES (profile `[[ profile ]]`).
+
+## Layout
+[% for p in parts %]
+- `[[ p.dir ]]/` ([[ p.stack ]])
+[%- endfor %]
+
+## Setup and run
+
+See the README inside each part directory.
+
+## Test
+
+Each part documents its own test command; `pes validate` runs all quality gates from this root.
+
+## Engineering standards
+
+Standards are provided by PES (`pes standards list --project .`). Agent instructions: `AGENTS.md`.
+Decisions: `docs/adr/`.

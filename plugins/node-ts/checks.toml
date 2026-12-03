@@ -1,0 +1,597 @@
+# Checks for the node-ts stacks (node-api, node-cli, node-worker). Paths are relative to the project (part) directory.
+# Config-presence checks prove a rule is switched on; `command` checks (phase full) actually run the tool.
+# `npm run lint` is the single executable gate for every ESLint-based standard (complexity, boundaries, cycles,
+# no-console, ...). The ARCH-001 forbid_pattern checks only match files of the layer they guard, so they are
+# inert in stacks without that layer. Checks scoped with `profiles` only make sense for that kind of project.
+
+# ---------------------------------------------------------------- QUALITY
+
+[[check]]
+id = "node-ts.lint-zero-warnings"
+standard = "PES-QUAL-001"
+message = "The lint script must fail on warnings (`eslint ... --max-warnings 0`)."
+fix = 'In package.json set the script "lint" to "eslint . --max-warnings 0".'
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"lint"\s*:\s*"eslint[^"]*--max-warnings(=|\s+)0'''
+
+[[check]]
+id = "node-ts.lint"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "`npm run lint` fails: ESLint reports errors or warnings (zero warnings allowed)."
+fix = "Run `npm run lint`, fix every reported problem in the code (do not disable rules or raise limits), then re-run."
+kind = "command"
+run = ["npm", "run", "lint"]
+tool = "npm"
+timeout_secs = 600
+
+[[check]]
+id = "node-ts.tsconfig-strict"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable TypeScript `strict` mode."
+fix = 'Set "compilerOptions": { "strict": true } in tsconfig.json and fix the resulting type errors.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"strict"\s*:\s*true'''
+
+[[check]]
+id = "node-ts.tsconfig-no-unchecked-indexed-access"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noUncheckedIndexedAccess`."
+fix = 'Set "noUncheckedIndexedAccess": true under compilerOptions in tsconfig.json and handle the `undefined` the compiler reports for array/record reads.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noUncheckedIndexedAccess"\s*:\s*true'''
+
+[[check]]
+id = "node-ts.tsconfig-no-implicit-returns"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noImplicitReturns`."
+fix = 'Set "noImplicitReturns": true under compilerOptions in tsconfig.json and make every code path return a value.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noImplicitReturns"\s*:\s*true'''
+
+[[check]]
+id = "node-ts.no-any"
+standard = "PES-QUAL-002"
+message = "`any` defeats strict type safety."
+fix = "Replace `any` with a precise type, a generic, or `unknown` plus narrowing (type guard or zod schema parse)."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''(:\s*any\b|\bas\s+any\b|<any(\[\])?>|\bany\[\])'''
+
+[[check]]
+id = "node-ts.typecheck"
+standard = "PES-QUAL-002"
+phase = "full"
+message = "`npm run typecheck` fails: TypeScript reports type errors."
+fix = "Run `npm run typecheck` and fix every reported type error without casting to `any`."
+kind = "command"
+run = ["npm", "run", "typecheck"]
+tool = "npm"
+timeout_secs = 600
+
+[[check]]
+id = "node-ts.prettier-config"
+standard = "PES-QUAL-003"
+message = "No Prettier configuration found."
+fix = 'Add a .prettierrc ({ "printWidth": 100, "singleQuote": true }) and run `npm run format`.'
+kind = "file_exists"
+paths = [".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", "prettier.config.js", "prettier.config.mjs"]
+
+[[check]]
+id = "node-ts.format-check-script"
+standard = "PES-QUAL-003"
+message = "package.json has no `format:check` script that runs `prettier --check`."
+fix = 'Add "format:check": "prettier --check ." to package.json scripts and run it in CI.'
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"format:check"\s*:\s*"prettier --check'''
+
+[[check]]
+id = "node-ts.editorconfig"
+standard = "PES-QUAL-003"
+message = ".editorconfig is missing."
+fix = "Add .editorconfig (root = true, utf-8, 2 spaces, final newline, trim trailing whitespace) next to package.json."
+kind = "file_exists"
+paths = [".editorconfig"]
+
+[[check]]
+id = "node-ts.format-check"
+standard = "PES-QUAL-003"
+phase = "full"
+message = "`npm run format:check` fails: files are not formatted with Prettier."
+fix = "Run `npm run format` and commit the result."
+kind = "command"
+run = ["npm", "run", "format:check"]
+tool = "npm"
+timeout_secs = 300
+
+[[check]]
+id = "node-ts.eslint-config"
+standard = "PES-QUAL-004"
+message = "No ESLint flat config at the project root."
+fix = "Add eslint.config.js (flat config) extending typescript-eslint strictTypeChecked, with the `lint` script from package.json."
+kind = "file_exists"
+paths = ["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts"]
+
+[[check]]
+id = "node-ts.eslint-strict-typescript"
+standard = "PES-QUAL-004"
+message = "The ESLint config does not extend typescript-eslint `strictTypeChecked`."
+fix = "In eslint.config.js extend `tseslint.configs.strictTypeChecked` (package `typescript-eslint`) and set parserOptions.projectService."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''strictTypeChecked'''
+
+[[check]]
+id = "node-ts.lockfile"
+standard = "PES-QUAL-005"
+message = "package-lock.json is missing; installs are not reproducible."
+fix = "Run `npm install` once and commit package-lock.json. CI must use `npm ci`."
+kind = "file_exists"
+paths = ["package-lock.json"]
+
+[[check]]
+id = "node-ts.engines-pinned"
+standard = "PES-QUAL-005"
+message = "package.json does not declare the supported Node.js versions (`engines.node`)."
+fix = 'Add "engines": { "node": "^22.22.3 || ^24.15.0" } to package.json so the runtime is pinned.'
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"engines"\s*:\s*\{\s*"node"\s*:'''
+
+[[check]]
+id = "node-ts.unused-code-flags"
+standard = "PES-QUAL-006"
+severity = "warning"
+message = "tsconfig.json does not enable `noUnusedLocals`; dead code goes unnoticed."
+fix = 'Set "noUnusedLocals": true and "noUnusedParameters": true under compilerOptions and delete the unused code.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noUnusedLocals"\s*:\s*true'''
+
+# ---------------------------------------------------------------- CLEAN CODE
+
+[[check]]
+id = "node-ts.max-file-lines"
+standard = "PES-CLEAN-003"
+message = "A source file exceeds 400 lines; it probably has more than one responsibility."
+fix = "Split the file by responsibility (one concern per file) until each file is at most 400 lines."
+kind = "max_lines"
+glob = "src/**/*.ts"
+max = 400
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.no-empty-catch"
+standard = "PES-CLEAN-005"
+message = "An exception or rejected promise is swallowed (empty catch)."
+fix = "Handle the error (recover, map to a typed error, rethrow) or remove the try/catch. If ignoring is intentional, put a comment explaining why inside the block."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''(catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null)\s*\))'''
+
+[[check]]
+id = "node-ts.no-commented-out-code"
+standard = "PES-CLEAN-006"
+severity = "warning"
+message = "Commented-out code found."
+fix = "Delete the commented-out code (version control keeps history)."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''^\s*//\s*(const|let|var|import|export|return|if\s*\(|for\s*\(|function|class)\b.*[;{})]\s*$'''
+
+# ---------------------------------------------------------------- COMPLEXITY
+
+[[check]]
+id = "node-ts.complexity-rule"
+standard = "PES-CPLX-001"
+message = "ESLint `complexity` is not configured with a limit of 10 or lower."
+fix = "In eslint.config.js set `complexity: ['error', 10]` and refactor functions that exceed it (extract functions, use lookup tables). `npm run lint` enforces it."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''\bcomplexity['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*(10|[1-9])\s*\]'''
+
+[[check]]
+id = "node-ts.max-depth-rule"
+standard = "PES-CPLX-002"
+message = "ESLint `max-depth` is not configured with a limit of 3 or lower."
+fix = "In eslint.config.js set `'max-depth': ['error', 3]` and flatten nesting with guard clauses or extracted functions."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-depth['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*[1-3]\s*\]'''
+
+[[check]]
+id = "node-ts.max-params-rule"
+standard = "PES-CPLX-003"
+message = "ESLint `max-params` is not configured with a limit of 4 or lower."
+fix = "In eslint.config.js set `'max-params': ['error', 4]` and group long parameter lists into a typed options object."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-params['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*[1-4]\s*\]'''
+
+[[check]]
+id = "node-ts.max-lines-per-function-rule"
+standard = "PES-CPLX-004"
+message = "ESLint `max-lines-per-function` is not enabled."
+fix = "In eslint.config.js set `'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }]` and split long functions."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-lines-per-function['"]?\s*:\s*\[\s*['"]error['"]'''
+
+[[check]]
+id = "node-ts.no-else-return-rule"
+standard = "PES-CPLX-005"
+message = "ESLint `no-else-return` is not enabled."
+fix = "In eslint.config.js set `'no-else-return': ['error', { allowElseIf: false }]` and use early returns instead of `else` after `return`."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''no-else-return['"]?\s*:\s*\[?\s*['"]error['"]'''
+
+# ---------------------------------------------------------------- ARCHITECTURE
+
+[[check]]
+id = "node-ts.module-boundaries-rule"
+standard = "PES-ARCH-001"
+message = "Module boundaries are not enforced by ESLint."
+fix = "In eslint.config.js enable `import-x/no-restricted-paths` with the zones exported by eslint.boundaries.js (plugin eslint-plugin-import-x) and keep the zones in sync with the folder layout."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''import-x/no-restricted-paths'''
+
+[[check]]
+id = "node-ts.service-layer-direction"
+standard = "PES-ARCH-001"
+message = "A layer imports a layer it must not know (domain -> anything, application -> infrastructure/http/platform, http -> infrastructure)."
+fix = "Respect http -> application -> domain and infrastructure -> application, domain. Define a port (interface) in application and implement it in infrastructure; wire adapters only in src/routes.ts."
+kind = "forbid_pattern"
+glob = "src/{domain,application,http}/**/*.ts"
+pattern = '''from\s+'\.\./(infrastructure/|platform/|http/|application/)'''
+exclude = ["src/http/**"]
+
+[[check]]
+id = "node-ts.service-http-no-infrastructure"
+standard = "PES-ARCH-001"
+message = "The http layer imports infrastructure directly."
+fix = "Call an application service from the route handler; construct and inject infrastructure adapters only in src/routes.ts."
+kind = "forbid_pattern"
+glob = "src/http/**/*.ts"
+pattern = '''from\s+'\.\./infrastructure/'''
+
+[[check]]
+id = "node-ts.slice-no-cross-feature-imports"
+standard = "PES-ARCH-001"
+message = "A feature imports another feature; slices must be independent."
+fix = "Move the shared code into src/platform (technical) or duplicate the small piece; features may import only platform and their own folder."
+kind = "forbid_pattern"
+glob = "src/features/*/*.ts"
+pattern = '''from\s+'\.\./[A-Za-z_][^']*\''''
+
+[[check]]
+id = "node-ts.platform-no-features"
+standard = "PES-ARCH-001"
+message = "platform imports from features or app layers; dependencies must point from features to platform."
+fix = "Keep src/platform free of feature code: pass feature data in through parameters or registration functions."
+kind = "forbid_pattern"
+glob = "src/platform/**/*.ts"
+pattern = '''from\s+'\.\./(features|domain|application|http|infrastructure)/'''
+
+[[check]]
+id = "node-ts.cli-layer-direction"
+standard = "PES-ARCH-001"
+message = "A command or core module imports the dispatcher or main (main -> cli -> commands -> core)."
+fix = "Commands depend on core and on cli/output.ts and cli/errors.ts only; core must not import commands, cli or main."
+kind = "forbid_pattern"
+glob = "src/{core,commands}/**/*.ts"
+pattern = '''from\s+'\.\./(cli/run\.ts|main\.ts)\''''
+
+[[check]]
+id = "node-ts.worker-layer-direction"
+standard = "PES-ARCH-001"
+message = "The queue port or the pipeline imports handlers, the worker or main."
+fix = "Dependencies point worker -> pipeline -> queue port; handlers use ports only. Move shared types into the queue port or pipeline module."
+kind = "forbid_pattern"
+glob = "src/{queue,pipeline}/**/*.ts"
+pattern = '''from\s+'\.\./(handlers/|worker\.ts|main\.ts)'''
+
+[[check]]
+id = "node-ts.no-io-in-core"
+standard = "PES-ARCH-002"
+message = "Pure logic (src/core, src/domain) performs I/O (fs, network, child processes)."
+fix = "Keep core/domain pure: move the I/O into a command, adapter or infrastructure module and pass the data in."
+kind = "forbid_pattern"
+glob = "src/{core,domain}/**/*.ts"
+pattern = '''from\s+'(node:)?(fs|fs/promises|http|https|net|child_process|dns)'|\bfetch\s*\('''
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.handlers-no-adapters"
+standard = "PES-ARCH-002"
+message = "A handler imports a queue adapter or the worker loop; handlers hold business logic only."
+fix = "Depend on ports (Queue, Notifier, stores) injected through the handler factory; wire concrete adapters in src/main.ts."
+kind = "forbid_pattern"
+glob = "src/handlers/**/*.ts"
+pattern = '''from\s+'\.\./(queue/in-memory-queue\.ts|worker\.ts|main\.ts)'''
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.import-cycle-rule"
+standard = "PES-ARCH-006"
+message = "Circular imports are not prevented: ESLint `import-x/no-cycle` is not enabled."
+fix = "In eslint.config.js enable `'import-x/no-cycle': ['error', { maxDepth: Infinity }]` (plugin eslint-plugin-import-x) and break reported cycles by extracting the shared piece into a third module."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''import-x/no-cycle'''
+
+# ---------------------------------------------------------------- TESTING
+
+[[check]]
+id = "node-ts.tests-exist"
+standard = "PES-TEST-001"
+message = "No unit tests found (*.test.ts with `it(`/`test(`)."
+fix = "Add *.test.ts files next to the code under test and run them with `npm test` (Vitest)."
+kind = "file_contains"
+glob = "src/**/*.test.ts"
+pattern = '''\b(it|test)(\.each\([^)]*\))?\s*\('''
+
+[[check]]
+id = "node-ts.no-focused-or-skipped-tests"
+standard = "PES-TEST-001"
+message = "A focused (.only) or skipped (.skip/.todo) test is committed; the suite silently stops covering code."
+fix = "Remove `.only`/`.skip`/`.todo`: fix the test or delete it."
+kind = "forbid_pattern"
+glob = "src/**/*.test.ts"
+pattern = '''\b(it|test|describe)\.(only|skip|todo)\b'''
+
+[[check]]
+id = "node-ts.test"
+standard = "PES-TEST-001"
+phase = "full"
+message = "`npm test` fails: tests do not pass."
+fix = "Run `npm test`, fix the failing tests or the code they exercise. Never weaken assertions to get green."
+kind = "command"
+run = ["npm", "test"]
+tool = "npm"
+timeout_secs = 900
+
+[[check]]
+id = "node-ts.no-tautological-tests"
+standard = "PES-TEST-002"
+message = "A tautological assertion was found (expect on a literal such as `expect(true).toBe(true)`)."
+fix = "Assert on observable behaviour: response status/body, exit code and output, return values, queue state."
+kind = "forbid_pattern"
+glob = "src/**/*.test.ts"
+pattern = '''\bexpect\(\s*(true|false|null|undefined|-?\d+(\.\d+)?|'[^']*'|"[^"]*")\s*\)\s*\.\s*(not\s*\.\s*)?to\w+\('''
+
+[[check]]
+id = "node-ts.no-empty-tests"
+standard = "PES-TEST-002"
+message = "A test has an empty body; it passes while verifying nothing."
+fix = "Implement the test with real assertions or delete it."
+kind = "forbid_pattern"
+glob = "src/**/*.test.ts"
+pattern = '''\b(it|test)(\.each\([^)]*\))?\(\s*[^,]+,\s*(async\s*)?(\(\s*[\w,\s]*\)|\w+)\s*=>\s*\{\s*\}\s*\)'''
+
+[[check]]
+id = "node-ts.expect-expect-rule"
+standard = "PES-TEST-002"
+message = "ESLint `vitest/expect-expect` is not enabled, so tests without assertions are not detected."
+fix = "In eslint.config.js enable `'vitest/expect-expect': 'error'` for **/*.test.ts (plugin @vitest/eslint-plugin)."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''vitest/expect-expect'''
+
+[[check]]
+id = "node-ts.deterministic-tests"
+standard = "PES-TEST-007"
+severity = "warning"
+message = "A test uses real timers or the real clock (setTimeout/setInterval/Date.now/new Date()), which makes tests flaky."
+fix = "Use vi.useFakeTimers() with vi.setSystemTime(...), inject a clock, or await the real condition (promise, event, AbortSignal). If a use is genuinely safe, record an exception."
+kind = "forbid_pattern"
+glob = "src/**/*.test.ts"
+pattern = '''(\bsetTimeout\s*\(|\bsetInterval\s*\(|\bDate\.now\s*\(|\bnew Date\s*\(\s*\))'''
+
+# ---------------------------------------------------------------- SECURITY
+
+[[check]]
+id = "node-ts.api-schema-validation"
+standard = "PES-SEC-002"
+profiles = ["minimal-api", "microservices"]
+message = "Request validation is not wired: the zod validator compiler is not set on the Fastify instance."
+fix = "In src/app.ts call `app.setValidatorCompiler(validatorCompiler)` and `app.setSerializerCompiler(serializerCompiler)` (fastify-type-provider-zod) and give every route a zod `schema` (body/params/querystring/response)."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''setValidatorCompiler\(\s*validatorCompiler\s*\)'''
+
+[[check]]
+id = "node-ts.config-validated"
+standard = "PES-SEC-002"
+message = "Configuration or input is not parsed with a schema at the boundary."
+fix = "Parse environment variables with a zod schema (`safeParse`) in src/platform/config.ts (api) or src/config.ts (worker) and fail fast on invalid values; CLI argv is parsed with parseArgs `strict: true` in src/cli/run.ts."
+kind = "file_contains"
+glob = "src/{platform/config,config,cli/run}.ts"
+pattern = '''\.safeParse\(|strict:\s*true'''
+
+[[check]]
+id = "node-ts.api-auth-hook"
+standard = "PES-SEC-005"
+profiles = ["minimal-api", "microservices"]
+message = "The deny-by-default authentication hook is not registered in the host."
+fix = "In src/app.ts call `registerAuth(app, authenticator)` (src/platform/auth.ts) before registering routes; every route is then protected unless it sets `config: { public: true }`."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''registerAuth\('''
+
+[[check]]
+id = "node-ts.no-stray-public-routes"
+standard = "PES-SEC-005"
+profiles = ["minimal-api", "microservices"]
+message = "A route opts out of authentication (`public: true`) outside src/platform. Only health and OpenAPI routes may be anonymous."
+fix = "Remove `public: true` and require a bearer token, or add an authorization rule. A genuinely public endpoint needs an ADR and an exception in .pes/exceptions.toml."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''\bpublic\s*:\s*true\b'''
+exclude = ["src/platform/**", "**/*.test.ts", "src/test-support.ts"]
+
+[[check]]
+id = "node-ts.api-helmet"
+standard = "PES-SEC-007"
+profiles = ["minimal-api", "microservices"]
+message = "Security headers (@fastify/helmet: HSTS, CSP, nosniff) are not registered."
+fix = "In src/app.ts `await app.register(fastifyHelmet, {...})` (package @fastify/helmet) before the routes."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''register\(\s*fastifyHelmet'''
+
+[[check]]
+id = "node-ts.cors-no-wildcard"
+standard = "PES-SEC-007"
+message = "CORS allows any origin."
+fix = "List the allowed origins explicitly (array of https origins from configuration). Never use `origin: true` or `origin: '*'`."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''\borigin\s*:\s*(true|['"]\*['"])'''
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.https-only-urls"
+standard = "PES-SEC-007"
+message = "A hard-coded plain http:// URL (non-localhost) was found."
+fix = "Use https:// or read the base URL from configuration; keep http://localhost only for local development."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''http://([a-km-zA-Z02-9]|l[^o]|1[^2])'''
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.api-rate-limit"
+standard = "PES-SEC-008"
+severity = "warning"
+profiles = ["minimal-api", "microservices"]
+message = "Rate limiting (@fastify/rate-limit) is not registered."
+fix = "In src/app.ts `await app.register(fastifyRateLimit, { global: true, max, timeWindow })` before authentication."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''register\(\s*fastifyRateLimit'''
+
+[[check]]
+id = "node-ts.audit"
+standard = "PES-SEC-011"
+phase = "full"
+message = "`npm audit --audit-level=high` reports high or critical vulnerabilities (or could not reach the registry)."
+fix = "Run `npm audit`, then `npm audit fix` or upgrade the affected packages (`npm update <pkg>`); if no fix exists, record an exception with a reason and an expiry date."
+kind = "command"
+run = ["npm", "audit", "--audit-level=high"]
+tool = "npm"
+timeout_secs = 300
+
+[[check]]
+id = "node-ts.no-eval"
+standard = "PES-SEC-012"
+message = "Dynamic code evaluation found (eval, new Function, string timers)."
+fix = "Remove it: use a lookup table of functions, JSON.parse plus a zod schema for data, or a typed strategy. Never build code from strings."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''(\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(\s*['"`]|\bset(Timeout|Interval)\s*\(\s*['"`])'''
+
+[[check]]
+id = "node-ts.no-eval-lint-rule"
+standard = "PES-SEC-012"
+message = "ESLint `no-eval` / `no-new-func` are not enabled."
+fix = "In eslint.config.js set `'no-eval': 'error'` and `'no-new-func': 'error'` (and `@typescript-eslint/no-implied-eval`)."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''(?s)no-eval.*no-new-func|no-new-func.*no-eval'''
+
+# ---------------------------------------------------------------- PERFORMANCE
+
+[[check]]
+id = "node-ts.no-raw-fetch"
+standard = "PES-PERF-010"
+severity = "warning"
+message = "fetch() is called directly: the call has no timeout and ignores cancellation."
+fix = "Use fetchWithTimeout() from src/platform/outbound.ts (api) or pass `signal: AbortSignal.timeout(ms)` combined with the caller's AbortSignal (`AbortSignal.any([...])`); lint also forbids raw fetch."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''(^|[^.\w])fetch\s*\('''
+exclude = ["src/platform/outbound.ts", "**/*.test.ts"]
+
+# ---------------------------------------------------------------- API
+
+[[check]]
+id = "node-ts.api-problem-details"
+standard = "PES-API-002"
+profiles = ["minimal-api", "microservices"]
+message = "The host does not return RFC 9457 problem details for errors."
+fix = "In src/app.ts call `registerProblemHandlers(app)` (src/platform/problem-details.ts: error handler and not-found handler answering application/problem+json) and throw HttpProblem from handlers."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''registerProblemHandlers\('''
+
+[[check]]
+id = "node-ts.api-problem-content-type"
+standard = "PES-API-002"
+profiles = ["minimal-api", "microservices"]
+message = "The error handler does not use the application/problem+json media type."
+fix = "Send error bodies with `.type('application/problem+json')` in src/platform/problem-details.ts."
+kind = "file_contains"
+glob = "src/platform/problem-details.ts"
+pattern = '''application/problem\+json'''
+
+[[check]]
+id = "node-ts.api-openapi"
+standard = "PES-API-005"
+profiles = ["minimal-api", "microservices"]
+message = "The OpenAPI document is not generated and published."
+fix = "In src/app.ts `await app.register(fastifySwagger, { openapi: {...}, transform: jsonSchemaTransform })` before the routes and serve `app.swagger()` from a public GET /openapi.json route."
+kind = "file_contains"
+glob = "src/app.ts"
+pattern = '''register\(\s*fastifySwagger'''
+
+# ---------------------------------------------------------------- OBSERVABILITY
+
+[[check]]
+id = "node-ts.no-console"
+standard = "PES-OBS-001"
+message = "console.* output found in application code."
+fix = "Use the structured logger (request.log / app.log in the api, the pino logger in the worker) or, in the CLI, the Output object (src/cli/output.ts)."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''\bconsole\s*\.\s*(log|info|warn|error|debug|trace|dir|table)\b'''
+exclude = ["**/*.test.ts"]
+
+[[check]]
+id = "node-ts.cli-no-direct-streams"
+standard = "PES-OBS-001"
+profiles = ["cli"]
+message = "process.stdout/stderr is used outside src/main.ts."
+fix = "Write through the Output object (src/cli/output.ts); only src/main.ts passes process streams into run()."
+kind = "forbid_pattern"
+glob = "src/**/*.ts"
+pattern = '''\bprocess\s*\.\s*std(out|err)\b'''
+exclude = ["src/main.ts", "**/*.test.ts"]
+
+[[check]]
+id = "node-ts.api-health-endpoint"
+standard = "PES-OBS-002"
+severity = "warning"
+profiles = ["minimal-api", "microservices"]
+message = "No health endpoint is defined."
+fix = "Add a public GET /health route (`config: { public: true }`) in src/platform/health.ts and register it in src/app.ts."
+kind = "file_contains"
+glob = "src/platform/health.ts"
+pattern = '''['"]/health['"]'''
+
+[[check]]
+id = "node-ts.worker-health-endpoint"
+standard = "PES-OBS-002"
+severity = "warning"
+profiles = ["worker-service"]
+message = "The worker exposes no health endpoint."
+fix = "Serve /healthz from src/health.ts (200 while running, 503 while draining) and start it in src/main.ts."
+kind = "file_contains"
+glob = "src/health.ts"
+pattern = '''/healthz'''

@@ -1,0 +1,23 @@
+using [[ Name ]].Api.Domain;
+using [[ Name ]].Api.Endpoints;
+using [[ Name ]].Api.Infrastructure;
+using [[ Name ]].Api.Telemetry;
+
+namespace [[ Name ]].Api;
+
+/// <summary>Composition root of the service: registers adapters, telemetry and maps the endpoints.</summary>
+internal static class ApplicationFeatures
+{
+    public static IServiceCollection AddApplicationFeatures(this IServiceCollection services)
+    {
+        services.AddServiceTelemetry();
+        services.AddSingleton<IItemStore, InMemoryItemStore>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapApplicationFeatures(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapItems();
+        return endpoints;
+    }
+}

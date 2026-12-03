@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <ItemGroup Label="Modules (the host is the only project that references module implementations)">
+    <ProjectReference Include="..\[[ Name ]].Modules.Catalog\[[ Name ]].Modules.Catalog.csproj" />
+    <ProjectReference Include="..\[[ Name ]].Modules.Orders\[[ Name ]].Modules.Orders.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="[[ Name ]].Api" />
+    <Using Include="[[ Name ]].Api.Security" />
+  </ItemGroup>
+
+</Project>

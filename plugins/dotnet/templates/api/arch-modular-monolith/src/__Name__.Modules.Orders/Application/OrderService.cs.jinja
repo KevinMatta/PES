@@ -1,0 +1,25 @@
+using [[ Name ]].Modules.Catalog.Contracts;
+using [[ Name ]].Modules.Orders.Contracts;
+using [[ Name ]].Modules.Orders.Domain;
+
+namespace [[ Name ]].Modules.Orders.Application;
+
+/// <summary>Places orders. Talks to the Catalog module only through its public contract.</summary>
+internal sealed class OrderService(IOrderRepository orders, ICatalogApi catalog) : IOrdersApi
+{
+    /// <summary>Returns null when the item does not exist in the catalog.</summary>
+    public async Task<Order?> PlaceAsync(Guid itemId, int quantity, CancellationToken cancellationToken)
+    {
+        var item = await catalog.FindItemAsync(itemId, cancellationToken);
+        return item is null ? null : await orders.AddAsync(item.Id, quantity, cancellationToken);
+    }
+
+    public Task<Order?> FindAsync(Guid id, CancellationToken cancellationToken)
+        => orders.FindAsync(id, cancellationToken);
+
+    public async Task<OrderSummary?> FindOrderAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindAsync(id, cancellationToken);
+        return order is null ? null : new OrderSummary(order.Id, order.ItemId, order.Quantity);
+    }
+}

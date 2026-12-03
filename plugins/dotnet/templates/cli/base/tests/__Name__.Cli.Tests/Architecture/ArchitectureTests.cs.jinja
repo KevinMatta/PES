@@ -1,0 +1,62 @@
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Cli.Tests.Architecture;
+
+/// <summary>Layer rules for the command line tool (ARCH-001, ARCH-006): Parsing -> Commands -> Core, and only Program touches the console.</summary>
+public sealed class ArchitectureTests
+{
+    private const string Core = @"^[[ Name ]]\.Cli\.Core(\..*)?$";
+    private const string Commands = @"^[[ Name ]]\.Cli\.Commands(\..*)?$";
+    private const string Parsing = @"^[[ Name ]]\.Cli\.Parsing(\..*)?$";
+    private const string ParserLibrary = @"^System\.CommandLine(\..*)?$";
+
+    private static readonly ArchModel Cli = new ArchLoader().LoadAssemblies(typeof(Program).Assembly).Build();
+
+    [Fact]
+    public void Core_depends_on_no_other_layer_and_not_on_the_parser()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Core)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Commands}|{Parsing}|{ParserLibrary}");
+
+        ArchRuleAssert.Holds(rule, Cli);
+    }
+
+    [Fact]
+    public void Commands_do_not_depend_on_the_parser()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Commands)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Parsing}|{ParserLibrary}");
+
+        ArchRuleAssert.Holds(rule, Cli);
+    }
+
+    [Fact]
+    public void Core_and_Commands_never_touch_the_real_console()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching($"{Core}|{Commands}")
+            .Should().NotDependOnAnyTypesThat().HaveFullName("System.Console");
+
+        ArchRuleAssert.Holds(rule, Cli);
+    }
+
+    [Fact]
+    public void Cli_layers_are_free_of_dependency_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Cli.(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Cli);
+    }
+
+    [Fact]
+    public void Every_layer_is_discovered()
+    {
+        foreach (var layer in new[] { "Core", "Commands", "Parsing" })
+        {
+            Assert.Contains(Cli.Types, type => type.Namespace.FullName.StartsWith($"[[ Name ]].Cli.{layer}", StringComparison.Ordinal));
+        }
+    }
+}

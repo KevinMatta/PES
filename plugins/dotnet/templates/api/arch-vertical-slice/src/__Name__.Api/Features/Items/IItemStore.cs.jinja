@@ -1,0 +1,11 @@
+namespace [[ Name ]].Api.Features.Items;
+
+/// <summary>Persistence port of the Items slice. Replace the in-memory implementation when a database is added.</summary>
+public interface IItemStore
+{
+    Task<Item> AddAsync(string name, int quantity, CancellationToken cancellationToken);
+
+    Task<Item?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Item>> ListAsync(CancellationToken cancellationToken);
+}

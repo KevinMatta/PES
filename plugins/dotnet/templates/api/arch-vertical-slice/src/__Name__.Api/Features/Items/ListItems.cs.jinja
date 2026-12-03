@@ -1,0 +1,7 @@
+namespace [[ Name ]].Api.Features.Items;
+
+internal static class ListItems
+{
+    public static async Task<IResult> HandleAsync(IItemStore store, CancellationToken cancellationToken)
+        => TypedResults.Ok(await store.ListAsync(cancellationToken));
+}

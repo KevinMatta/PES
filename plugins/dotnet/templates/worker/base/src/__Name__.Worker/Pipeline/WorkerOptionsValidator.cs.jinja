@@ -1,0 +1,27 @@
+namespace [[ Name ]].Worker.Pipeline;
+
+/// <summary>Fails host startup on unusable settings instead of misbehaving at runtime.</summary>
+internal sealed class WorkerOptionsValidator : IValidateOptions<WorkerOptions>
+{
+    public ValidateOptionsResult Validate(string? name, WorkerOptions options)
+    {
+        if (options.MaxConcurrency < 1)
+        {
+            return ValidateOptionsResult.Fail("Worker:MaxConcurrency must be at least 1.");
+        }
+
+        if (options.MaxAttempts < 1)
+        {
+            return ValidateOptionsResult.Fail("Worker:MaxAttempts must be at least 1.");
+        }
+
+        if (options.RetryDelay < TimeSpan.Zero || options.ErrorBackoff < TimeSpan.Zero || options.DemoProducerInterval < TimeSpan.Zero)
+        {
+            return ValidateOptionsResult.Fail("Worker delays and intervals must not be negative.");
+        }
+
+        return options.ShutdownTimeout > TimeSpan.Zero && options.HealthPeriod > TimeSpan.Zero
+            ? ValidateOptionsResult.Success
+            : ValidateOptionsResult.Fail("Worker:ShutdownTimeout and Worker:HealthPeriod must be positive.");
+    }
+}

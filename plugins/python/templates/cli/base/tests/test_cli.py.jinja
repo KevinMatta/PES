@@ -1,0 +1,65 @@
+from pathlib import Path
+
+import pytest
+
+from [[ name_snake ]].cli import main
+from [[ name_snake ]].exit_codes import ExitCode
+
+
+def test_greet_prints_greeting_and_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    status = main(["greet", "Ada"])
+
+    assert status == ExitCode.OK
+    assert capsys.readouterr().out == "Hello, Ada!\n"
+
+
+def test_greet_shout(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["greet", "Ada", "--shout"])
+
+    assert capsys.readouterr().out == "HELLO, ADA!\n"
+
+
+def test_count_reports_lines_words_and_bytes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sample = tmp_path / "sample.txt"
+    sample.write_bytes(b"one two\nthree\n")
+
+    status = main(["count", str(sample)])
+
+    assert status == ExitCode.OK
+    assert capsys.readouterr().out == f"2 3 14 {sample}\n"
+
+
+def test_count_json_output_is_machine_readable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sample = tmp_path / "sample.txt"
+    sample.write_bytes(b"a b c\n")
+
+    main(["count", str(sample), "--json"])
+
+    assert capsys.readouterr().out == '{"bytes": 6, "lines": 1, "words": 3}\n'
+
+
+def test_count_missing_file_fails_with_exit_code_one_and_stderr_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status = main(["count", str(tmp_path / "missing.txt")])
+
+    captured = capsys.readouterr()
+    assert status == ExitCode.FAILURE
+    assert captured.out == ""
+    assert captured.err.startswith("error: cannot read")
+
+
+def test_invalid_usage_exits_with_two(capsys: pytest.CaptureFixture[str]) -> None:
+    status = main(["count"])
+
+    assert status == ExitCode.USAGE
+    assert "usage:" in capsys.readouterr().err
+
+
+def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--help"]) == ExitCode.OK
+    assert "greet" in capsys.readouterr().out

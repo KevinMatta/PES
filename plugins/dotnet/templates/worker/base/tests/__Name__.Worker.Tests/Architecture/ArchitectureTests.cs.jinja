@@ -1,0 +1,75 @@
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Worker.Tests.Architecture;
+
+/// <summary>
+/// Dependency rules of the handler pipeline (ARCH-001, ARCH-006): Abstractions depend on nothing; Handlers, Pipeline and
+/// Infrastructure depend on Abstractions only; Hosting is the composition root and may see everything.
+/// </summary>
+public sealed class ArchitectureTests
+{
+    private const string Abstractions = @"^[[ Name ]]\.Worker\.Abstractions(\..*)?$";
+    private const string Pipeline = @"^[[ Name ]]\.Worker\.Pipeline(\..*)?$";
+    private const string Handlers = @"^[[ Name ]]\.Worker\.Handlers(\..*)?$";
+    private const string Infrastructure = @"^[[ Name ]]\.Worker\.Infrastructure(\..*)?$";
+    private const string Hosting = @"^[[ Name ]]\.Worker\.Hosting(\..*)?$";
+
+    private static readonly ArchModel Worker = new ArchLoader().LoadAssemblies(typeof(Program).Assembly).Build();
+
+    [Fact]
+    public void Abstractions_depend_on_nothing_else_in_the_worker()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Abstractions)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Pipeline}|{Handlers}|{Infrastructure}|{Hosting}");
+
+        ArchRuleAssert.Holds(rule, Worker);
+    }
+
+    [Fact]
+    public void Handlers_depend_only_on_abstractions()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Handlers)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Pipeline}|{Infrastructure}|{Hosting}");
+
+        ArchRuleAssert.Holds(rule, Worker);
+    }
+
+    [Fact]
+    public void Pipeline_does_not_know_handlers_adapters_or_the_host()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Pipeline)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Handlers}|{Infrastructure}|{Hosting}");
+
+        ArchRuleAssert.Holds(rule, Worker);
+    }
+
+    [Fact]
+    public void Infrastructure_adapters_depend_only_on_abstractions()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Infrastructure)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Pipeline}|{Handlers}|{Hosting}");
+
+        ArchRuleAssert.Holds(rule, Worker);
+    }
+
+    [Fact]
+    public void Worker_areas_are_free_of_dependency_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Worker.(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Worker);
+    }
+
+    [Fact]
+    public void Every_area_is_discovered()
+    {
+        foreach (var area in new[] { "Abstractions", "Pipeline", "Handlers", "Infrastructure", "Hosting" })
+        {
+            Assert.Contains(Worker.Types, type => type.Namespace.FullName.StartsWith($"[[ Name ]].Worker.{area}", StringComparison.Ordinal));
+        }
+    }
+}

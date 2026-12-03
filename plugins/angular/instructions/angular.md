@@ -1,0 +1,11 @@
+## Angular (frontend)
+- Layout: `src/app/core` (singletons, interceptors), `src/app/shared` (presentational, no feature/core imports), `src/app/features/<feature>` (lazy via `loadChildren`/`loadComponent`; `data/` API service, `state/` signal store, `ui/` presentational components, `*-page.component.ts` container).
+- Dependencies point `features -> core, shared`, `core -> shared`; features never import each other (ESLint `no-restricted-imports`, `import-x/no-cycle`).
+- Commands (run in the Angular app directory): `npm run lint` (zero warnings), `npm test` (Vitest, single run), `npm run build` (budgets), `npm run format:check`, `npm run typecheck`, `npm run audit`.
+- Components: standalone, signals (`input()`, `output()`, `computed`, `signal`), OnPush (default in Angular 22; never set `ChangeDetectionStrategy.Eager`), new control flow (`@if`, `@for`), `inject()`; file names end in `.component.ts`/`.service.ts`.
+- Components never use `HttpClient` or business rules: call the feature store, which calls the typed `*-api.service.ts`. Failed requests are reported by `core/http/http-error.interceptor.ts`.
+- Forms are typed reactive forms (`nonNullable`); validate input at the boundary and show accessible error text (`aria-live`, label per control).
+- Never use `innerHTML`, `bypassSecurityTrust*`, `eval`, `new Function`, `console.*`; subscriptions in components are forbidden (use signals, `toSignal`, `async` pipe or `takeUntilDestroyed`).
+- Tests sit next to the code as `*.spec.ts`, assert behaviour (rendered DOM, emitted outputs, HTTP requests via `HttpTestingController`), and use no real timers or network.
+- Adding a feature: copy the `features/tasks` structure, register it with a lazy route in `app.routes.ts`, add specs, run lint + test + build.
+- Pinned toolchain: Angular 22, TypeScript ~6.0, Vitest 5, ESLint 10; add dependencies with `npm install --save-exact` only when justified, commit `package-lock.json`.

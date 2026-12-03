@@ -1,0 +1,18 @@
+using ArchUnitNET.Fluent;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Cli.Tests;
+
+/// <summary>Runs an ArchUnitNET rule and fails the test with the violation list.</summary>
+internal static class ArchRuleAssert
+{
+    public static void Holds(IArchRule rule, ArchModel architecture)
+    {
+        var violations = rule.Evaluate(architecture)
+            .Where(result => !result.Passed)
+            .Select(result => result.Description)
+            .ToList();
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+}

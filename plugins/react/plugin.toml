@@ -1,0 +1,28 @@
+id = "react"
+name = "React"
+version = "0.1.0"
+kind = "frontend"
+languages = ["typescript"]
+tags = ["react", "frontend"]
+detect = ["**/src/main.tsx", "**/src/main.jsx"]
+
+[[tool]]
+name = "node"
+min_major = 22
+purpose = "Vite 8, Vitest 5 and ESLint 9 (Node ^22.12.0 or >=24)"
+install_hint = "https://nodejs.org/en/download"
+
+[[tool]]
+name = "npm"
+purpose = "dependency install (lockfile), scripts, npm audit"
+install_hint = "https://nodejs.org/en/download (npm ships with Node.js)"
+
+[[stack]]
+id = "react"
+description = "React 19 SPA with Vite and TypeScript strict: feature folders, lazy routes (React Router), typed fetch wrapper with central error handling, typed validated form, strict ESLint (react-hooks, jsx-a11y), Prettier, Vitest + Testing Library and an enforced bundle budget"
+template = "templates/app"
+default_profile = "frontend-app"
+profiles = ["frontend-app", "fullstack"]
+architectures = ["feature-folders"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "test"], ["npm", "run", "build"]]

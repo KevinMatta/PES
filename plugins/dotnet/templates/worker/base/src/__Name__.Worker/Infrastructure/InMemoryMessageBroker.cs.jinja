@@ -1,0 +1,36 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using [[ Name ]].Worker.Abstractions;
+
+namespace [[ Name ]].Worker.Infrastructure;
+
+/// <summary>In-process queue for development and tests. Replace with a broker adapter (same interfaces) for production.</summary>
+public sealed class InMemoryMessageBroker : IMessageBroker, IMessagePublisher
+{
+    private readonly Channel<QueueMessage> _channel = Channel.CreateUnbounded<QueueMessage>();
+    private readonly ConcurrentQueue<DeadLetter> _deadLetters = new();
+
+    /// <summary>Messages parked by <see cref="DeadLetterAsync"/>, for inspection.</summary>
+    public IReadOnlyCollection<DeadLetter> DeadLetters => _deadLetters;
+
+    public ValueTask PublishAsync(QueueMessage message, CancellationToken cancellationToken)
+        => _channel.Writer.WriteAsync(message, cancellationToken);
+
+    public ValueTask<QueueMessage> ReceiveAsync(CancellationToken cancellationToken)
+        => _channel.Reader.ReadAsync(cancellationToken);
+
+    public ValueTask CompleteAsync(QueueMessage message, CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
+
+    public ValueTask AbandonAsync(QueueMessage message, bool countsAsAttempt, CancellationToken cancellationToken)
+        => _channel.Writer.WriteAsync(countsAsAttempt ? message with { DeliveryCount = message.DeliveryCount + 1 } : message, cancellationToken);
+
+    public ValueTask DeadLetterAsync(QueueMessage message, string reason, CancellationToken cancellationToken)
+    {
+        _deadLetters.Enqueue(new DeadLetter(message, reason));
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>A message the pipeline gave up on, with the reason.</summary>
+public sealed record DeadLetter(QueueMessage Message, string Reason);

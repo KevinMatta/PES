@@ -1,0 +1,2 @@
+[lints.clippy]
+all = { level = "deny", priority = -1 }

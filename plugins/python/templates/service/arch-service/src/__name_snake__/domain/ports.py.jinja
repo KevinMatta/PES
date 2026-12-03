@@ -1,0 +1,13 @@
+"""Ports: what the application needs from the outside world."""
+
+from typing import Protocol
+
+from [[ name_snake ]].domain.item import Item
+
+
+class ItemRepository(Protocol):
+    def add(self, item: Item) -> None: ...
+
+    def get(self, item_id: str) -> Item | None: ...
+
+    def list_page(self, offset: int, limit: int) -> list[Item]: ...

@@ -1,0 +1,21 @@
+"""Sink stage: write the report as deterministic JSON (sorted keys, stable formatting)."""
+
+import json
+from collections.abc import Sequence
+from dataclasses import asdict
+from pathlib import Path
+
+from [[ name_snake ]].models import Reject, SkuTotal
+
+
+def render_report(totals: Sequence[SkuTotal], rejects: Sequence[Reject]) -> str:
+    report = {
+        "totals": [asdict(total) for total in totals],
+        "rejects": [asdict(reject) for reject in rejects],
+    }
+    return json.dumps(report, indent=2, sort_keys=True) + "\n"
+
+
+def write_report(path: Path, totals: Sequence[SkuTotal], rejects: Sequence[Reject]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_report(totals, rejects), encoding="utf-8")

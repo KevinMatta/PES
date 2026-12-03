@@ -1,0 +1,11 @@
+namespace [[ Name ]].Worker.Pipeline;
+
+/// <summary>What the pipeline did with a delivery.</summary>
+public enum ProcessingResult
+{
+    Completed,
+    Duplicate,
+    Retried,
+    DeadLettered,
+    Interrupted,
+}

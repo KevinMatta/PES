@@ -1,0 +1,32 @@
+"""HTTP surface of the items slice: bind, call the service, translate errors. Nothing else."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
+
+from [[ name_snake ]].features.items.schemas import CreateItem, Item
+from [[ name_snake ]].features.items.service import ItemNotFoundError, ItemService
+
+
+def build_router(service: ItemService) -> APIRouter:
+    router = APIRouter(prefix="/items", tags=["items"])
+
+    @router.post("", status_code=status.HTTP_201_CREATED, summary="Create an item")
+    async def create_item(command: CreateItem) -> Item:
+        return service.create(command)
+
+    @router.get("", summary="List items (paginated)")
+    async def list_items(
+        offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> list[Item]:
+        return service.list_page(offset, limit)
+
+    @router.get("/{item_id}", summary="Get an item")
+    async def get_item(item_id: str) -> Item:
+        try:
+            return service.get(item_id)
+        except ItemNotFoundError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"Item {item_id} not found") from exc
+
+    return router

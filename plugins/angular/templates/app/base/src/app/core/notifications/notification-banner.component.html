@@ -1,0 +1,14 @@
+<div class="banner-list" role="region" aria-label="Notifications">
+  @for (item of service.notifications(); track item.id) {
+    <div
+      class="banner"
+      [class.banner-error]="item.kind === 'error'"
+      [attr.role]="item.kind === 'error' ? 'alert' : 'status'"
+    >
+      <span>{{ item.message }}</span>
+      <button type="button" (click)="service.dismiss(item.id)" aria-label="Dismiss notification">
+        Dismiss
+      </button>
+    </div>
+  }
+</div>

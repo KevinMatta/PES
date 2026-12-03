@@ -1,0 +1,32 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Handlers;
+using [[ Name ]].Worker.Pipeline;
+
+namespace [[ Name ]].Worker.Hosting;
+
+/// <summary>Development helper that publishes a sample message periodically so a local run shows the pipeline working. Disabled when the interval is zero.</summary>
+public sealed class DemoProducerService(IMessagePublisher publisher, IOptions<WorkerOptions> options, TimeProvider time) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var interval = options.Value.DemoProducerInterval;
+        if (interval <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        using var timer = new PeriodicTimer(interval, time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                var id = Guid.NewGuid().ToString("N");
+                await publisher.PublishAsync(new QueueMessage(id, ProcessItemHandler.Type, $"item-{id[..8]}"), stoppingToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown: nothing to clean up.
+        }
+    }
+}

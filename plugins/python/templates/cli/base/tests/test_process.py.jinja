@@ -1,0 +1,36 @@
+"""Run the tool as a real process and assert on its exit code and streams."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+PACKAGE = "[[ name_snake ]]"
+
+
+def run(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", PACKAGE, *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def test_success_exit_code_and_stdout() -> None:
+    result = run("greet", "Ada")
+
+    assert result.returncode == 0
+    assert result.stdout == "Hello, Ada!\n"
+
+
+def test_failure_exit_code_and_stderr(tmp_path: Path) -> None:
+    result = run("count", str(tmp_path / "missing.txt"))
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "error:" in result.stderr
+
+
+def test_usage_error_exit_code() -> None:
+    assert run("no-such-command").returncode == 2

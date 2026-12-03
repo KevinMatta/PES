@@ -1,0 +1,16 @@
+namespace [[ Name ]].Api.Features.Items;
+
+internal static class ItemsFeature
+{
+    public static IServiceCollection AddItemsFeature(this IServiceCollection services)
+        => services.AddSingleton<IItemStore, InMemoryItemStore>();
+
+    public static IEndpointRouteBuilder MapItemsFeature(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/items").WithTags("Items");
+        group.MapGet("/", ListItems.HandleAsync);
+        group.MapGet("/{id:guid}", GetItem.HandleAsync);
+        group.MapPost("/", CreateItem.HandleAsync);
+        return endpoints;
+    }
+}

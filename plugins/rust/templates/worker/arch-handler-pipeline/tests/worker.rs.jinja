@@ -1,0 +1,152 @@
+use std::error::Error;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
+
+use [[ name_snake ]]::handler::{Handler, HandlerError, Idempotent, WordCountHandler};
+use [[ name_snake ]]::queue::{InMemoryQueue, Message};
+use [[ name_snake ]]::worker::{Summary, Worker};
+
+const ATTEMPTS: u32 = 3;
+const GUARD: Duration = Duration::from_secs(10);
+
+/// Fails transiently `failures` times, then succeeds; counts every call.
+struct Flaky {
+    failures: u32,
+    calls: AtomicU32,
+}
+
+impl Handler for Flaky {
+    async fn handle(&self, _message: &Message) -> Result<(), HandlerError> {
+        let call = self.calls.fetch_add(1, Ordering::SeqCst);
+        if call < self.failures {
+            Err(HandlerError::Transient("dependency unavailable".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// Counts how many times the wrapped handler really ran.
+struct Counting(Arc<AtomicU32>);
+
+impl Handler for Counting {
+    async fn handle(&self, _message: &Message) -> Result<(), HandlerError> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+async fn drain<H: Handler>(
+    messages: Vec<Message>,
+    handler: H,
+) -> Result<(Summary, Arc<InMemoryQueue>), Box<dyn Error>> {
+    let queue = Arc::new(InMemoryQueue::new());
+    for message in messages {
+        queue.push(message).await;
+    }
+    queue.close().await;
+    let worker = Worker::new(Arc::clone(&queue), handler, ATTEMPTS);
+    let summary = timeout(GUARD, worker.run(CancellationToken::new())).await?;
+    Ok((summary, queue))
+}
+
+#[tokio::test]
+async fn processes_every_message_then_stops_when_the_queue_is_closed() -> Result<(), Box<dyn Error>>
+{
+    let handler = WordCountHandler::new();
+    let messages = vec![
+        Message::new("a", "one two three"),
+        Message::new("b", "four"),
+    ];
+    let (summary, _queue) = drain(messages, handler.clone()).await?;
+    assert_eq!(
+        summary,
+        Summary {
+            processed: 2,
+            dead_lettered: 0
+        }
+    );
+    assert_eq!(handler.count_for("a").await, Some(3));
+    assert_eq!(handler.count_for("b").await, Some(1));
+    Ok(())
+}
+
+#[tokio::test]
+async fn duplicate_message_ids_are_handled_once() -> Result<(), Box<dyn Error>> {
+    let calls = Arc::new(AtomicU32::new(0));
+    let handler = Idempotent::new(Counting(Arc::clone(&calls)));
+    let messages = vec![Message::new("same", "x"), Message::new("same", "x")];
+    let (summary, _queue) = drain(messages, handler).await?;
+    assert_eq!(summary.processed, 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn transient_failures_are_retried_until_they_succeed() -> Result<(), Box<dyn Error>> {
+    let handler = Flaky {
+        failures: 2,
+        calls: AtomicU32::new(0),
+    };
+    let (summary, queue) = drain(vec![Message::new("m", "x")], handler).await?;
+    assert_eq!(
+        summary,
+        Summary {
+            processed: 1,
+            dead_lettered: 0
+        }
+    );
+    assert!(queue.dead_letters().await.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn exhausted_retries_go_to_the_dead_letters() -> Result<(), Box<dyn Error>> {
+    let handler = Flaky {
+        failures: 99,
+        calls: AtomicU32::new(0),
+    };
+    let (summary, queue) = drain(vec![Message::new("m", "x")], handler).await?;
+    assert_eq!(
+        summary,
+        Summary {
+            processed: 0,
+            dead_lettered: 1
+        }
+    );
+    let dead = queue.dead_letters().await;
+    assert_eq!(dead.len(), 1);
+    assert!(dead[0].1.contains("gave up after 3 attempts"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn permanent_failures_are_not_retried() -> Result<(), Box<dyn Error>> {
+    let (summary, queue) =
+        drain(vec![Message::new("empty", "   ")], WordCountHandler::new()).await?;
+    assert_eq!(
+        summary,
+        Summary {
+            processed: 0,
+            dead_lettered: 1
+        }
+    );
+    let dead = queue.dead_letters().await;
+    assert!(dead[0].1.contains("permanent failure"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn cancelling_the_token_stops_an_idle_worker() -> Result<(), Box<dyn Error>> {
+    let queue = Arc::new(InMemoryQueue::new());
+    let worker = Worker::new(queue, WordCountHandler::new(), ATTEMPTS);
+    let token = CancellationToken::new();
+    token.cancel();
+    let summary = timeout(GUARD, worker.run(token)).await?;
+    assert_eq!(summary, Summary::default());
+    Ok(())
+}

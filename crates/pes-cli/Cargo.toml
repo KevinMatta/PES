@@ -1,0 +1,31 @@
+[package]
+name = "pes-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Personal Engineering System: agent-agnostic engineering standards, scaffolding and enforcement"
+
+[[bin]]
+name = "pes"
+path = "src/main.rs"
+
+[dependencies]
+pes-core.workspace = true
+pes-assets.workspace = true
+pes-standards.workspace = true
+pes-plugin.workspace = true
+pes-runner.workspace = true
+pes-generate.workspace = true
+pes-agents.workspace = true
+pes-context.workspace = true
+pes-migrate.workspace = true
+pes-workspace.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+toml.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

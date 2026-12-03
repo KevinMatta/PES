@@ -1,0 +1,10 @@
+region,amount_cents
+North,1250
+south,400
+ north ,250
+East,not-a-number
+west,-5
+,100
+South,600
+south
+EAST,9000

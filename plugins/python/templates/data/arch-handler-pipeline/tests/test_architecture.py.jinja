@@ -1,0 +1,48 @@
+"""Architecture rules for the handler-pipeline layout (PES-ARCH-001, PES-ARCH-006).
+
+`messages`/`errors` are leaves; `ports` see messages; `handlers` see ports, messages and errors;
+`pipeline` sees handlers and ports; `worker` sees the pipeline. Only `__main__` imports `adapters`.
+"""
+
+from _archlib import PACKAGE, find_cycle, forbidden_edges, import_graph
+
+
+def _p(name: str) -> str:
+    return f"{PACKAGE}.{name}"
+
+
+def test_leaf_modules_import_nothing_from_the_package() -> None:
+    graph = import_graph()
+    everything = (_p("handlers"), _p("pipeline"), _p("worker"), _p("adapters"), _p("ports"))
+
+    assert forbidden_edges(graph, _p("messages"), everything) == []
+    assert forbidden_edges(graph, _p("errors"), everything) == []
+
+
+def test_handlers_do_not_know_the_pipeline_worker_or_adapters() -> None:
+    forbidden = (_p("pipeline"), _p("worker"), _p("adapters"), _p("__main__"))
+
+    assert forbidden_edges(import_graph(), _p("handlers"), forbidden) == []
+
+
+def test_pipeline_and_worker_do_not_depend_on_adapters() -> None:
+    graph = import_graph()
+
+    assert forbidden_edges(graph, _p("pipeline"), (_p("adapters"), _p("worker"))) == []
+    assert forbidden_edges(graph, _p("worker"), (_p("adapters"),)) == []
+
+
+def test_only_the_composition_root_imports_adapters() -> None:
+    graph = import_graph()
+    adapters = _p("adapters")
+    importers = [
+        m
+        for m, targets in graph.items()
+        if not m.startswith(adapters) and any(t.startswith(adapters) for t in targets)
+    ]
+
+    assert importers == [_p("__main__")]
+
+
+def test_no_import_cycles() -> None:
+    assert find_cycle(import_graph()) == []

@@ -1,0 +1,70 @@
+import fastifyHelmet from '@fastify/helmet';
+import fastifyRateLimit from '@fastify/rate-limit';
+import fastifySwagger from '@fastify/swagger';
+import Fastify from 'fastify';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { randomUUID } from 'node:crypto';
+import { registerAuth, staticTokenAuthenticator } from './platform/auth.ts';
+import type { AppConfig } from './platform/config.ts';
+import { registerProblemHandlers } from './platform/problem-details.ts';
+import { registerHealthRoutes } from './platform/health.ts';
+import type { App } from './platform/types.ts';
+import { registerRoutes } from './routes.ts';
+
+export interface BuildAppOptions {
+  readonly config: AppConfig;
+}
+
+/**
+ * Builds the Fastify instance. Order matters: swagger must see every route, rate limiting and
+ * authentication run as onRequest hooks in registration order, routes come last.
+ */
+export async function buildApp({ config }: BuildAppOptions): Promise<App> {
+  const app: App = Fastify({
+    logger: {
+      level: config.logLevel,
+      redact: { paths: ['req.headers.authorization', 'req.headers.cookie'], censor: '[redacted]' },
+    },
+    requestIdHeader: 'x-request-id',
+    genReqId: () => randomUUID(),
+    bodyLimit: 100 * 1024,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  // Schemas are zod: they validate input (SEC-002), type handlers and feed the OpenAPI document.
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await app.register(fastifySwagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: { title: '[[ name ]] API', version: '0.1.0' },
+      components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } },
+      security: [{ bearerAuth: [] }],
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  });
+  await app.register(fastifyRateLimit, {
+    global: true,
+    max: config.rateLimit.max,
+    timeWindow: config.rateLimit.windowMs,
+  });
+
+  app.addHook('onSend', (request, reply, payload) => {
+    void reply.header('x-request-id', request.id);
+    return Promise.resolve(payload);
+  });
+  registerAuth(app, staticTokenAuthenticator(config.apiTokens));
+  registerProblemHandlers(app);
+
+  registerHealthRoutes(app);
+  registerRoutes(app);
+  return app;
+}

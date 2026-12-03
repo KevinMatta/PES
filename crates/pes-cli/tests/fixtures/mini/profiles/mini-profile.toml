@@ -1,0 +1,10 @@
+id = "mini-profile"
+name = "Mini"
+description = "Test profile"
+ecosystems = ["mini"]
+architecture = "none"
+include_categories = ["*"]
+testing = "none"
+security = "baseline"
+performance = "none"
+agent_context = []

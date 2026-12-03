@@ -1,0 +1,3 @@
+[lints.clippy]
+print_stdout = "deny"
+print_stderr = "deny"

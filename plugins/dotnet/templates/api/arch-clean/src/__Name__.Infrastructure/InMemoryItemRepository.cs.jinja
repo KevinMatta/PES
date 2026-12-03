@@ -1,0 +1,30 @@
+using System.Collections.Concurrent;
+using [[ Name ]].Application.Items;
+using [[ Name ]].Domain.Items;
+
+namespace [[ Name ]].Infrastructure;
+
+/// <summary>Replace with a real adapter when a database is added (versioned migrations are required, DB-001).</summary>
+public sealed class InMemoryItemRepository : IItemRepository
+{
+    private readonly ConcurrentDictionary<Guid, Item> _items = new();
+
+    public Task AddAsync(Item item, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _items[item.Id] = item;
+        return Task.CompletedTask;
+    }
+
+    public Task<Item?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_items.GetValueOrDefault(id));
+    }
+
+    public Task<IReadOnlyList<Item>> ListAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<Item>>([.. _items.Values.OrderBy(item => item.Name, StringComparer.Ordinal)]);
+    }
+}

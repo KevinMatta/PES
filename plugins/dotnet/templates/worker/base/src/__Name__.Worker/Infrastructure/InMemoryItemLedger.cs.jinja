@@ -1,0 +1,18 @@
+using System.Collections.Concurrent;
+using [[ Name ]].Worker.Abstractions;
+
+namespace [[ Name ]].Worker.Infrastructure;
+
+/// <summary>Sample sink for <see cref="Handlers.ProcessItemHandler"/>: a set of processed item ids (an upsert, so repeats are harmless).</summary>
+public sealed class InMemoryItemLedger : IItemLedger
+{
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _processed = new(StringComparer.Ordinal);
+
+    public IReadOnlyCollection<string> Processed => [.. _processed.Keys];
+
+    public ValueTask RecordAsync(string itemId, CancellationToken cancellationToken)
+    {
+        _processed[itemId] = DateTimeOffset.UtcNow;
+        return ValueTask.CompletedTask;
+    }
+}

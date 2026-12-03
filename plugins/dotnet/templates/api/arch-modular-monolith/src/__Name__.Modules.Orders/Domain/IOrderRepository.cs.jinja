@@ -1,0 +1,9 @@
+namespace [[ Name ]].Modules.Orders.Domain;
+
+/// <summary>Persistence port owned by the Orders module. Replace the in-memory adapter when a database is added.</summary>
+internal interface IOrderRepository
+{
+    Task<Order> AddAsync(Guid itemId, int quantity, CancellationToken cancellationToken);
+
+    Task<Order?> FindAsync(Guid id, CancellationToken cancellationToken);
+}

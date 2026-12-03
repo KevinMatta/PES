@@ -1,0 +1,126 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Infrastructure;
+using [[ Name ]].Worker.Pipeline;
+
+namespace [[ Name ]].Worker.Tests;
+
+public sealed class MessagePipelineTests
+{
+    private readonly InMemoryMessageBroker _queue = new();
+    private readonly InMemoryIdempotencyStore _store = new();
+
+    private MessagePipeline CreatePipeline(params IMessageHandler[] handlers)
+        => new(
+            _queue,
+            _store,
+            handlers,
+            Options.Create(new WorkerOptions { MaxAttempts = 3, RetryDelay = TimeSpan.Zero }),
+            TimeProvider.System,
+            NullLogger<MessagePipeline>.Instance);
+
+    [Fact]
+    public async Task Handled_message_is_completed_once()
+    {
+        var handler = new RecordingHandler("test.ok");
+        var pipeline = CreatePipeline(handler);
+        var message = new QueueMessage("m-1", "test.ok", "payload");
+
+        var first = await pipeline.ProcessAsync(message, TestContext.Current.CancellationToken);
+        var second = await pipeline.ProcessAsync(message, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ProcessingResult.Completed, first);
+        Assert.Equal(ProcessingResult.Duplicate, second);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Unknown_message_type_is_dead_lettered()
+    {
+        var pipeline = CreatePipeline();
+
+        var result = await pipeline.ProcessAsync(new QueueMessage("m-2", "nobody.handles.this", "x"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ProcessingResult.DeadLettered, result);
+        Assert.Contains("No handler", Assert.Single(_queue.DeadLetters).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Failing_handler_is_retried_then_dead_lettered_after_the_attempt_limit()
+    {
+        var handler = new FailingHandler("test.fail");
+        var pipeline = CreatePipeline(handler);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var results = new List<ProcessingResult>();
+        var message = new QueueMessage("m-3", "test.fail", "x");
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            results.Add(await pipeline.ProcessAsync(message, cancellationToken));
+            if (attempt < 3)
+            {
+                message = await _queue.ReceiveAsync(cancellationToken);
+            }
+        }
+
+        Assert.Equal([ProcessingResult.Retried, ProcessingResult.Retried, ProcessingResult.DeadLettered], results);
+        Assert.Equal(3, handler.Calls);
+        Assert.Single(_queue.DeadLetters);
+    }
+
+    [Fact]
+    public async Task Shutdown_interrupts_the_handler_and_returns_the_message_without_counting_an_attempt()
+    {
+        using var shutdown = new CancellationTokenSource();
+        var started = new TaskCompletionSource();
+        var handler = new BlockingHandler("test.block", started);
+        var pipeline = CreatePipeline(handler);
+        var message = new QueueMessage("m-4", "test.block", "x");
+
+        var processing = pipeline.ProcessAsync(message, shutdown.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await shutdown.CancelAsync();
+        var result = await processing;
+
+        Assert.Equal(ProcessingResult.Interrupted, result);
+        var redelivered = await _queue.ReceiveAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, redelivered.DeliveryCount);
+        Assert.True(await _store.TryClaimAsync("m-4", TestContext.Current.CancellationToken), "the claim must be released so the redelivery can run");
+    }
+
+    private sealed class RecordingHandler(string type) : IMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        public string MessageType => type;
+
+        public Task HandleAsync(QueueMessage message, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingHandler(string type) : IMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        public string MessageType => type;
+
+        public Task HandleAsync(QueueMessage message, CancellationToken cancellationToken)
+        {
+            Calls++;
+            throw new InvalidOperationException("boom");
+        }
+    }
+
+    private sealed class BlockingHandler(string type, TaskCompletionSource started) : IMessageHandler
+    {
+        public string MessageType => type;
+
+        public async Task HandleAsync(QueueMessage message, CancellationToken cancellationToken)
+        {
+            started.SetResult();
+            await new TaskCompletionSource().Task.WaitAsync(cancellationToken);
+        }
+    }
+}

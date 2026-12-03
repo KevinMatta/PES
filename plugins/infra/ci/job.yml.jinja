@@ -1,0 +1,11 @@
+  [[ stack ]]:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: [[ part_dir ]]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose file
+        run: docker compose -f deploy/docker-compose.yml config -q
+      - name: Render Kubernetes manifests
+        run: kubectl kustomize deploy/k8s

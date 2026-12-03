@@ -1,0 +1,39 @@
+from pathlib import Path
+
+import pytest
+
+from _golden import assert_matches_golden
+from [[ name_snake ]].runner import DataQualityError, run
+
+DATA = Path(__file__).parent / "data"
+GOLDEN = Path(__file__).parent / "golden"
+
+
+def test_sample_run_matches_golden_report(tmp_path: Path) -> None:
+    out = tmp_path / "report.json"
+
+    run(DATA / "sales.csv", out, max_reject_ratio=1.0)
+
+    assert_matches_golden(out.read_text(encoding="utf-8"), GOLDEN / "report.json")
+
+
+def test_summary_counts_accepted_and_rejected_rows(tmp_path: Path) -> None:
+    summary = run(DATA / "sales.csv", tmp_path / "r.json", max_reject_ratio=1.0)
+
+    assert (summary.accepted, summary.rejected, summary.skus) == (4, 4, 3)
+
+
+def test_data_quality_gate_fails_but_still_writes_the_report(tmp_path: Path) -> None:
+    out = tmp_path / "report.json"
+
+    with pytest.raises(DataQualityError, match="4 of 8 rows rejected"):
+        run(DATA / "sales.csv", out, max_reject_ratio=0.25)
+
+    assert out.exists()
+
+
+def test_clean_input_passes_the_default_gate(tmp_path: Path) -> None:
+    source = tmp_path / "clean.csv"
+    source.write_text("sku,quantity,unit_price\na,1,1.00\n", encoding="utf-8")
+
+    assert run(source, tmp_path / "out.json").rejected == 0

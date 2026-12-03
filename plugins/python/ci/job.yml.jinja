@@ -1,0 +1,23 @@
+  [[ stack ]]:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: [[ part_dir ]]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: [% if part_dir == "." %]uv.lock[% else %][[ part_dir ]]/uv.lock[% endif %]
+      - name: Install (locked, reproducible)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Format check
+        run: uv run ruff format --check
+      - name: Type check (mypy --strict)
+        run: uv run mypy
+      - name: Test
+        run: uv run pytest
+      - name: Dependency vulnerabilities
+        run: uv audit --locked

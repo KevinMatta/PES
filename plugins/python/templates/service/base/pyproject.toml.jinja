@@ -1,0 +1,93 @@
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "[[ name_kebab ]]"
+version = "0.1.0"
+description = "[[ Name ]] HTTP service ([[ profile ]] profile, [[ architecture ]] architecture)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.165.0",
+  "pydantic==2.14.4",
+  "uvicorn==0.55.0",
+]
+
+[dependency-groups]
+dev = [
+  "httpx2==2.17.0",
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.6",
+]
+
+# ---------------------------------------------------------------- ruff (QUAL-001/003/004, CPLX-*, SEC-*, OBS-001)
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+  "E", "W", "F",  # pycodestyle and pyflakes
+  "I",            # import order
+  "N",            # naming
+  "UP",           # modern syntax
+  "B",            # bugbear
+  "A",            # builtin shadowing
+  "C4",           # comprehensions
+  "C90",          # C901 cyclomatic complexity (max-complexity below)
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR1702", "PLR2004",  # size and nesting limits
+  "PLW",          # pylint warnings (global statement, ...)
+  "S",            # bandit security set (eval/exec, SQL strings, weak hashes, verify=False, ...)
+  "T20",          # print/pprint ban
+  "BLE", "E722",  # no blind or bare except
+  "TRY",          # exception handling style
+  "SIM",          # simplify
+  "RET",          # return style (RET505 no else after return)
+  "ARG",          # unused arguments
+  "ERA",          # commented-out code
+  "DTZ",          # naive datetimes
+  "PT",           # pytest style
+  "ASYNC",        # blocking calls in async code
+  "FAST",         # FastAPI idioms
+  "G", "LOG",     # logging format and usage
+  "PERF",         # performance anti-patterns
+  "RUF",          # ruff-specific
+]
+ignore = [
+  "TRY003",  # long messages inside exceptions are fine for domain errors
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-branches = 10
+max-statements = 30
+max-returns = 4
+max-nested-blocks = 3
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG001", "ARG002"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------- mypy (QUAL-002)
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+mypy_path = "tests"
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+# ---------------------------------------------------------------- pytest (TEST-001, QUAL-001)
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]

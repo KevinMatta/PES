@@ -1,0 +1,23 @@
+"""Composition root: the only module that knows every layer (service layout)."""
+
+from fastapi import FastAPI
+
+from [[ name_snake ]].api.items import build_router
+from [[ name_snake ]].app import create_app
+from [[ name_snake ]].application.items import ItemService
+from [[ name_snake ]].infrastructure.memory_repository import InMemoryItemRepository
+from [[ name_snake ]].logging_config import configure_logging
+from [[ name_snake ]].settings import Settings
+
+
+def build_app(settings: Settings) -> FastAPI:
+    """Wire the layers. Swap the repository adapter here to use a real database."""
+    service = ItemService(InMemoryItemRepository())
+    return create_app(settings, [build_router(service)])
+
+
+def create() -> FastAPI:
+    """Uvicorn factory entry point: `uvicorn [[ name_snake ]].main:create --factory`."""
+    settings = Settings.from_env()
+    configure_logging(settings.log_level)
+    return build_app(settings)

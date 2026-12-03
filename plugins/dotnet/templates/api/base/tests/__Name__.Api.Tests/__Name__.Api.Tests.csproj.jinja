@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\[[ Name ]].Api\[[ Name ]].Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+[%- if architecture == "service" %]
+
+  <ItemGroup Label="API contract consumed by the contract test">
+    <Content Include="..\..\contracts\openapi.json" Link="contracts\openapi.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+[%- endif %]
+
+</Project>

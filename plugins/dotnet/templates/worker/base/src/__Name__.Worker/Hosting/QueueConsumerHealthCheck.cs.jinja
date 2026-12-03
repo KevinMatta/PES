@@ -1,0 +1,17 @@
+namespace [[ Name ]].Worker.Hosting;
+
+/// <summary>Healthy while the consumer loops run without failures; degraded while the queue is failing; unhealthy when no loop runs.</summary>
+public sealed class QueueConsumerHealthCheck(WorkerHealth health) : IHealthCheck
+{
+    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        if (health.RunningLoops == 0)
+        {
+            return Task.FromResult(HealthCheckResult.Unhealthy("No consumer loop is running."));
+        }
+
+        return Task.FromResult(health.ConsecutiveFailures > 0
+            ? HealthCheckResult.Degraded($"The queue failed {health.ConsecutiveFailures} time(s) in a row.")
+            : HealthCheckResult.Healthy($"{health.RunningLoops} consumer loop(s) running."));
+    }
+}

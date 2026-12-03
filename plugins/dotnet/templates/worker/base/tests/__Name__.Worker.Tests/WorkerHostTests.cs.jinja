@@ -1,0 +1,99 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Handlers;
+using [[ Name ]].Worker.Hosting;
+using [[ Name ]].Worker.Infrastructure;
+
+namespace [[ Name ]].Worker.Tests;
+
+/// <summary>Integration tests: the real host, consumer loops, pipeline and health reporting over the in-memory queue.</summary>
+public sealed class WorkerHostTests : IDisposable
+{
+    private readonly string _healthFile = Path.Combine(Path.GetTempPath(), $"[[ name_kebab ]]-{Guid.NewGuid():N}.health");
+
+    public void Dispose()
+    {
+        File.Delete(_healthFile);
+    }
+
+    private IHost CreateHost(params IMessageHandler[] extraHandlers)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Worker:MaxConcurrency"] = "2",
+            ["Worker:RetryDelay"] = "00:00:00",
+            ["Worker:HealthFile"] = _healthFile,
+        });
+        builder.Services.AddWorker(builder.Configuration);
+        foreach (var handler in extraHandlers)
+        {
+            builder.Services.AddSingleton(handler);
+        }
+
+        return builder.Build();
+    }
+
+    [Fact]
+    public async Task Published_items_are_processed_once_even_when_delivered_twice()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var host = CreateHost();
+        await host.StartAsync(cancellationToken);
+        var publisher = host.Services.GetRequiredService<IMessagePublisher>();
+        var queue = host.Services.GetRequiredService<InMemoryMessageBroker>();
+        var ledger = host.Services.GetRequiredService<InMemoryItemLedger>();
+
+        await publisher.PublishAsync(new QueueMessage("a", ProcessItemHandler.Type, "item-a"), cancellationToken);
+        await publisher.PublishAsync(new QueueMessage("a", ProcessItemHandler.Type, "item-a"), cancellationToken);
+        await publisher.PublishAsync(new QueueMessage("b", ProcessItemHandler.Type, "item-b"), cancellationToken);
+        await WaitUntilAsync(() => ledger.Processed.Count == 2, cancellationToken);
+        await host.StopAsync(cancellationToken);
+
+        Assert.Equal(["item-a", "item-b"], ledger.Processed.Order(StringComparer.Ordinal));
+        Assert.Empty(queue.DeadLetters);
+    }
+
+    [Fact]
+    public async Task Stopping_the_host_drains_the_consumer_loops_and_reports_unhealthy_afterwards()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var host = CreateHost();
+        var health = host.Services.GetRequiredService<WorkerHealth>();
+        var checks = host.Services.GetRequiredService<HealthCheckService>();
+
+        await host.StartAsync(cancellationToken);
+        var running = await checks.CheckHealthAsync(cancellationToken);
+        await host.StopAsync(cancellationToken);
+        var stopped = await checks.CheckHealthAsync(cancellationToken);
+
+        Assert.Equal(HealthStatus.Healthy, running.Status);
+        Assert.Equal(0, health.RunningLoops);
+        Assert.Equal(HealthStatus.Unhealthy, stopped.Status);
+    }
+
+    [Fact]
+    public async Task Health_is_published_to_the_probe_file()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var host = CreateHost();
+        await host.StartAsync(cancellationToken);
+        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(cancellationToken);
+
+        await host.Services.GetServices<IHealthCheckPublisher>().Single().PublishAsync(report, cancellationToken);
+        await host.StopAsync(cancellationToken);
+
+        Assert.True(HealthFileProbe.Check(_healthFile, TimeSpan.FromMinutes(1), TimeProvider.System));
+        Assert.False(HealthFileProbe.Check(_healthFile + ".missing", TimeSpan.FromMinutes(1), TimeProvider.System));
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
+        while (!condition())
+        {
+            await timer.WaitForNextTickAsync(timeout.Token);
+        }
+    }
+}

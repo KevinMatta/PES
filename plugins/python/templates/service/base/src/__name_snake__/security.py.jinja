@@ -1,0 +1,52 @@
+"""Authentication: deny by default.
+
+`create_app` mounts every feature router with `require_auth`; only the health router is public.
+With no token configured every protected request is rejected (fail closed).
+Replace the static bearer tokens with your identity provider (OIDC/JWT) behind the same dependency.
+"""
+
+import hashlib
+import hmac
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from [[ name_snake ]].settings import Settings
+
+_bearer = HTTPBearer(auto_error=False, description="Static bearer token (APP_API_TOKENS)")
+
+
+@dataclass(frozen=True, slots=True)
+class Principal:
+    """The authenticated caller."""
+
+    subject: str
+
+
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Missing or invalid credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def require_auth(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Principal:
+    """Return the caller or raise 401. Tokens are compared in constant time."""
+    if credentials is None:
+        raise _unauthorized()
+    presented = credentials.credentials.encode()
+    matches = [hmac.compare_digest(presented, token.encode()) for token in settings.api_tokens]
+    if not any(matches):
+        raise _unauthorized()
+    return Principal(subject="token-" + hashlib.sha256(presented).hexdigest()[:8])

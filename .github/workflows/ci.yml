@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: Catalogue integrity (schema, check coverage, rule fixtures)
+        run: cargo run -q -p pes-cli -- standards verify
+
+  generated-projects:
+    needs: rust
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        stack: [dotnet-api, dotnet-worker, dotnet-cli, angular, react, vue, svelte, dotnet-angular, node-api, node-cli, node-worker, python-service, python-cli, python-data, rust-cli, rust-service, rust-worker, infra-baseline]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+      - name: Generate, build, test and validate a project (the real proof)
+        shell: bash
+        run: |
+          cargo build -q -p pes-cli
+          ./target/debug/pes create --stack ${{ matrix.stack }} --name Demo --dir "$RUNNER_TEMP/demo" --yes --verify

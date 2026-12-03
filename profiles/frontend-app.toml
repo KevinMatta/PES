@@ -1,0 +1,13 @@
+id = "frontend-app"
+name = "Frontend Application"
+description = "Single-page application with typed API integration"
+ecosystems = ["angular"]
+architecture = "feature-folders"
+include_categories = ["*"]
+exclude_categories = ["database", "api"]
+tags = ["frontend"]
+testing = "component/unit tests; E2E only for critical journeys"
+security = "baseline: no unsafe HTML, no eval, dependency audit, secret scanning"
+performance = "bundle budgets enforced in angular.json; lazy-loaded routes"
+documentation = ["README", "ADR"]
+agent_context = ["code-review", "testing", "frontend-engineering", "performance-analysis"]
