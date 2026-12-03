@@ -1,0 +1,24 @@
+using [[ Name ]].Modules.Orders.Application;
+using [[ Name ]].Modules.Orders.Contracts;
+using [[ Name ]].Modules.Orders.Domain;
+using [[ Name ]].Modules.Orders.Endpoints;
+using [[ Name ]].Modules.Orders.Infrastructure;
+
+namespace [[ Name ]].Modules.Orders;
+
+/// <summary>Public entry point of the Orders module: everything else in this assembly is internal.</summary>
+public static class OrdersModule
+{
+    public static IServiceCollection AddOrdersModule(this IServiceCollection services)
+    {
+        services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
+        services.AddSingleton<OrderService>();
+        services.AddSingleton<IOrdersApi>(provider => provider.GetRequiredService<OrderService>());
+        // Validation is generated per assembly, so each module registers it for its own request types.
+        services.AddValidation();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapOrdersModule(this IEndpointRouteBuilder endpoints)
+        => endpoints.MapOrders();
+}

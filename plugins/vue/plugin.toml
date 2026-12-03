@@ -1,0 +1,28 @@
+id = "vue"
+name = "Vue"
+version = "0.1.0"
+kind = "frontend"
+languages = ["typescript"]
+tags = ["vue", "frontend"]
+detect = ["**/src/App.vue"]
+
+[[tool]]
+name = "node"
+min_major = 22
+purpose = "Vite 8, Vitest 5 and ESLint 10 (Node ^22.12.0 or >=24)"
+install_hint = "https://nodejs.org/en/download"
+
+[[tool]]
+name = "npm"
+purpose = "dependency install (lockfile), scripts, npm audit"
+install_hint = "https://nodejs.org/en/download (npm ships with Node.js)"
+
+[[stack]]
+id = "vue"
+description = "Vue 3 SPA (script setup, TypeScript strict) with Vite: feature folders, lazy routes (Vue Router), typed fetch wrapper with central error handling, typed validated form, strict ESLint (eslint-plugin-vue, vuejs-accessibility), Prettier, Vitest + @vue/test-utils and an enforced bundle budget"
+template = "templates/app"
+default_profile = "frontend-app"
+profiles = ["frontend-app", "fullstack"]
+architectures = ["feature-folders"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "test"], ["npm", "run", "build"]]

@@ -1,0 +1,29 @@
+"""Business rules of the items slice. No HTTP types in this module."""
+
+import uuid
+
+from [[ name_snake ]].features.items.schemas import CreateItem, Item
+from [[ name_snake ]].features.items.store import ItemStore
+
+
+class ItemNotFoundError(LookupError):
+    """Raised when an item id does not exist."""
+
+
+class ItemService:
+    def __init__(self, store: ItemStore) -> None:
+        self._store = store
+
+    def create(self, command: CreateItem) -> Item:
+        item = Item(id=uuid.uuid4().hex, name=command.name.strip(), quantity=command.quantity)
+        self._store.add(item)
+        return item
+
+    def get(self, item_id: str) -> Item:
+        item = self._store.get(item_id)
+        if item is None:
+            raise ItemNotFoundError(item_id)
+        return item
+
+    def list_page(self, offset: int, limit: int) -> list[Item]:
+        return self._store.list_page(offset, limit)

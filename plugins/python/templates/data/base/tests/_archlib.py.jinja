@@ -1,0 +1,95 @@
+"""Import-graph helpers for architecture tests. Pure standard library (ast), no extra dependency."""
+
+import ast
+from pathlib import Path
+
+PACKAGE = "[[ name_snake ]]"
+PACKAGE_DIR = Path(__file__).resolve().parents[1] / "src" / PACKAGE
+
+type Graph = dict[str, set[str]]
+
+
+def _module_name(path: Path) -> str:
+    parts = list(path.relative_to(PACKAGE_DIR.parent).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _resolve(module: str, node: ast.ImportFrom) -> str | None:
+    if node.level == 0:
+        return node.module
+    base = module.split(".")[: -node.level]
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def _imports(module: str, tree: ast.AST, known: set[str]) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            target = _resolve(module, node)
+            if target:
+                found.update(f"{target}.{alias.name}" for alias in node.names)
+                found.add(target)
+    return {name for name in found if name in known}
+
+
+def import_graph() -> Graph:
+    """Map every module of the package to the package modules it imports."""
+    files = sorted(PACKAGE_DIR.rglob("*.py"))
+    names = {_module_name(path): path for path in files}
+    known = set(names)
+    return {
+        name: _imports(name, ast.parse(path.read_text(encoding="utf-8")), known) - {name}
+        for name, path in names.items()
+    }
+
+
+def external_imports(prefix: str) -> set[str]:
+    """Top-level third-party or stdlib modules imported by modules under `prefix`."""
+    found: set[str] = set()
+    for path in PACKAGE_DIR.rglob("*.py"):
+        if not _module_name(path).startswith(prefix):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                found.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                found.add(node.module.split(".")[0])
+    return found
+
+
+def forbidden_edges(graph: Graph, source: str, forbidden: tuple[str, ...]) -> list[str]:
+    """Edges from modules under `source` to modules under any `forbidden` prefix."""
+    return [
+        f"{module} -> {target}"
+        for module, targets in graph.items()
+        if module.startswith(source)
+        for target in sorted(targets)
+        if target.startswith(forbidden)
+    ]
+
+
+def find_cycle(graph: Graph) -> list[str]:
+    """Return one import cycle as a list of module names, or an empty list."""
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(module: str) -> list[str]:
+        state[module] = 1
+        stack.append(module)
+        for target in sorted(graph.get(module, ())):
+            if state.get(target) == 1:
+                return [*stack[stack.index(target) :], target]
+            if target not in state and (cycle := visit(target)):
+                return cycle
+        stack.pop()
+        state[module] = 2
+        return []
+
+    for module in sorted(graph):
+        if module not in state and (cycle := visit(module)):
+            return cycle
+    return []

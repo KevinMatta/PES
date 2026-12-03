@@ -1,0 +1,21 @@
+#![forbid(unsafe_code)]
+
+use std::process::ExitCode;
+
+use clap::Parser;
+use [[ name_snake ]]::cli::Cli;
+use [[ name_snake ]]::{commands, output};
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match commands::dispatch(cli.command) {
+        Ok(text) => {
+            output::print_line(&text);
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            output::print_error(&error.to_string());
+            ExitCode::from(error.exit_code())
+        }
+    }
+}

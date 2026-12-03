@@ -1,0 +1,8 @@
+[[check]]
+id = "mini.no-fixme"
+standard = "PES-MINI-001"
+kind = "forbid_pattern"
+glob = "src/**/*.txt"
+pattern = "FIXME"
+message = "Remove the FIXME marker or resolve it."
+fix = "Resolve the issue the marker describes."

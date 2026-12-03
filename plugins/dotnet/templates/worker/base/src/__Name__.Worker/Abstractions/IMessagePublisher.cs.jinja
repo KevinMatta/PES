@@ -1,0 +1,7 @@
+namespace [[ Name ]].Worker.Abstractions;
+
+/// <summary>Producer side of the queue, kept separate from <see cref="IMessageBroker"/> so consumers cannot publish by accident.</summary>
+public interface IMessagePublisher
+{
+    ValueTask PublishAsync(QueueMessage message, CancellationToken cancellationToken);
+}

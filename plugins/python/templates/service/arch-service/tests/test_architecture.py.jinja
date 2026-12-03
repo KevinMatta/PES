@@ -1,0 +1,46 @@
+"""Architecture rules for the service layout (PES-ARCH-001, PES-ARCH-006).
+
+Allowed dependencies: api -> application -> domain; infrastructure -> domain; only `main`
+(the composition root) sees every layer. Extend these rules instead of weakening them.
+"""
+
+from _archlib import PACKAGE, external_imports, find_cycle, forbidden_edges, import_graph
+
+FRAMEWORKS = {"fastapi", "starlette", "pydantic", "uvicorn"}
+
+
+def _p(name: str) -> str:
+    return f"{PACKAGE}.{name}"
+
+
+def test_domain_depends_on_nothing_else_in_the_service() -> None:
+    graph = import_graph()
+    others = (_p("api"), _p("application"), _p("infrastructure"), _p("main"), _p("app"))
+
+    assert forbidden_edges(graph, _p("domain"), others) == []
+    assert external_imports(_p("domain")).isdisjoint(FRAMEWORKS)
+
+
+def test_application_does_not_depend_on_api_or_infrastructure() -> None:
+    graph = import_graph()
+
+    assert forbidden_edges(graph, _p("application"), (_p("api"), _p("infrastructure"))) == []
+    assert external_imports(_p("application")).isdisjoint(FRAMEWORKS)
+
+
+def test_infrastructure_and_api_do_not_know_each_other() -> None:
+    graph = import_graph()
+
+    assert forbidden_edges(graph, _p("infrastructure"), (_p("api"), _p("application"))) == []
+    assert forbidden_edges(graph, _p("api"), (_p("infrastructure"),)) == []
+
+
+def test_only_the_composition_root_imports_main() -> None:
+    graph = import_graph()
+    importers = [m for m, targets in graph.items() if _p("main") in targets]
+
+    assert importers == []
+
+
+def test_no_import_cycles() -> None:
+    assert find_cycle(import_graph()) == []

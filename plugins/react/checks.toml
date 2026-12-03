@@ -1,0 +1,554 @@
+# Checks for the React stack. Paths are relative to the React app directory (the part directory).
+# Config-presence checks prove a rule is switched on; `command` checks (phase full) actually run the tool.
+# `npm run lint` is the single executable gate for every ESLint-based standard (complexity, boundaries,
+# cycles, accessibility, hooks, no-console, ...): the per-standard checks below verify the rule is configured.
+# PES-FE-009 (OnPush / signals) is intentionally not covered: React has no change-detection strategy to configure.
+
+# ---------------------------------------------------------------- QUALITY
+
+[[check]]
+id = "react.lint-zero-warnings"
+standard = "PES-QUAL-001"
+message = "The lint script must fail on warnings (`eslint ... --max-warnings 0`)."
+fix = 'In package.json set the script "lint" to "eslint . --max-warnings 0".'
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"lint"\s*:\s*"eslint[^"]*--max-warnings(=|\s+)0'''
+
+[[check]]
+id = "react.lint"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "`npm run lint` fails: ESLint reports errors or warnings (zero warnings allowed)."
+fix = "Run `npm run lint`, fix every reported problem in the code (do not disable rules or raise limits), then re-run."
+kind = "command"
+run = ["npm", "run", "lint"]
+tool = "npm"
+timeout_secs = 600
+
+[[check]]
+id = "react.tsconfig-strict"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable TypeScript `strict` mode."
+fix = 'Set "compilerOptions": { "strict": true } in tsconfig.json and fix the resulting type errors.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"strict"\s*:\s*true'''
+
+[[check]]
+id = "react.tsconfig-no-unchecked-indexed-access"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noUncheckedIndexedAccess`."
+fix = 'Set "noUncheckedIndexedAccess": true under compilerOptions in tsconfig.json and handle the `undefined` case of indexed reads.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noUncheckedIndexedAccess"\s*:\s*true'''
+
+[[check]]
+id = "react.tsconfig-no-implicit-override"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noImplicitOverride`."
+fix = 'Set "noImplicitOverride": true under compilerOptions in tsconfig.json and add the `override` keyword where reported.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noImplicitOverride"\s*:\s*true'''
+
+[[check]]
+id = "react.tsconfig-no-property-access-from-index-signature"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noPropertyAccessFromIndexSignature`."
+fix = 'Set "noPropertyAccessFromIndexSignature": true under compilerOptions in tsconfig.json and use bracket access for index signatures.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noPropertyAccessFromIndexSignature"\s*:\s*true'''
+
+[[check]]
+id = "react.tsconfig-no-implicit-returns"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noImplicitReturns`."
+fix = 'Set "noImplicitReturns": true under compilerOptions in tsconfig.json and make every code path return a value.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noImplicitReturns"\s*:\s*true'''
+
+[[check]]
+id = "react.tsconfig-no-fallthrough"
+standard = "PES-QUAL-002"
+message = "tsconfig.json must enable `noFallthroughCasesInSwitch`."
+fix = 'Set "noFallthroughCasesInSwitch": true under compilerOptions in tsconfig.json and add `break`/`return` to each case.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noFallthroughCasesInSwitch"\s*:\s*true'''
+
+[[check]]
+id = "react.no-any"
+standard = "PES-QUAL-002"
+message = "`any` defeats strict type safety."
+fix = "Replace `any` with a precise type, a generic, or `unknown` plus narrowing (type guard or schema validation)."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''(:\s*any\b|\bas\s+any\b|<any(\[\])?>|\bany\[\])'''
+
+[[check]]
+id = "react.typecheck"
+standard = "PES-QUAL-002"
+phase = "full"
+message = "`npm run typecheck` fails: TypeScript reports type errors."
+fix = "Run `npm run typecheck` and fix every reported type error without casting to `any`."
+kind = "command"
+run = ["npm", "run", "typecheck"]
+tool = "npm"
+timeout_secs = 600
+
+[[check]]
+id = "react.prettier-config"
+standard = "PES-QUAL-003"
+message = "No Prettier configuration found."
+fix = "Add a .prettierrc (printWidth 100, singleQuote) and run `npm run format`."
+kind = "file_exists"
+paths = [".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".prettierrc.yml", "prettier.config.js", "prettier.config.mjs"]
+
+[[check]]
+id = "react.format-check-script"
+standard = "PES-QUAL-003"
+message = "package.json has no `format:check` script that runs `prettier --check`."
+fix = "Add a \"format:check\" script running prettier --check on src and the root config files (see the generated package.json) and run it in CI."
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"format:check"\s*:\s*"prettier --check'''
+
+[[check]]
+id = "react.editorconfig"
+standard = "PES-QUAL-003"
+message = ".editorconfig is missing."
+fix = "Add .editorconfig (root = true, utf-8, 2 spaces, final newline, trim trailing whitespace) next to package.json."
+kind = "file_exists"
+paths = [".editorconfig"]
+
+[[check]]
+id = "react.format-check"
+standard = "PES-QUAL-003"
+phase = "full"
+message = "`npm run format:check` fails: files are not formatted with Prettier."
+fix = "Run `npm run format` and commit the result."
+kind = "command"
+run = ["npm", "run", "format:check"]
+tool = "npm"
+timeout_secs = 300
+
+[[check]]
+id = "react.eslint-config"
+standard = "PES-QUAL-004"
+message = "No ESLint flat config at the app root."
+fix = "Add eslint.config.js (flat config) with typescript-eslint strictTypeChecked, eslint-plugin-react-hooks and eslint-plugin-jsx-a11y, and an `npm run lint` script."
+kind = "file_exists"
+paths = ["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts"]
+
+[[check]]
+id = "react.eslint-react-plugins"
+standard = "PES-QUAL-004"
+message = "The ESLint config does not use typescript-eslint together with eslint-plugin-react-hooks."
+fix = "In eslint.config.js extend `tseslint.configs.strictTypeChecked` and `reactHooks.configs.flat.recommended` (packages `typescript-eslint`, `eslint-plugin-react-hooks`)."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''(?s)typescript-eslint.*eslint-plugin-react-hooks|eslint-plugin-react-hooks.*typescript-eslint'''
+
+[[check]]
+id = "react.lockfile"
+standard = "PES-QUAL-005"
+message = "package-lock.json is missing; installs are not reproducible."
+fix = "Run `npm install` once and commit package-lock.json. CI must use `npm ci`."
+kind = "file_exists"
+paths = ["package-lock.json"]
+
+[[check]]
+id = "react.unused-code-flags"
+standard = "PES-QUAL-006"
+severity = "warning"
+message = "tsconfig.json does not enable `noUnusedLocals`; dead code goes unnoticed."
+fix = 'Set "noUnusedLocals": true and "noUnusedParameters": true under compilerOptions and delete the unused code.'
+kind = "file_contains"
+glob = "tsconfig.json"
+pattern = '''"noUnusedLocals"\s*:\s*true'''
+
+# ---------------------------------------------------------------- CLEAN CODE
+
+[[check]]
+id = "react.max-file-lines"
+standard = "PES-CLEAN-003"
+message = "A source file exceeds 400 lines; it probably has more than one responsibility."
+fix = "Split the file by responsibility (component vs. hook vs. helpers, one concern per file) until each file is at most 400 lines."
+kind = "max_lines"
+glob = "src/**/*.{ts,tsx}"
+max = 400
+exclude = ["**/*.test.ts", "**/*.test.tsx"]
+
+[[check]]
+id = "react.no-empty-catch"
+standard = "PES-CLEAN-005"
+message = "An exception or rejected promise is swallowed (empty catch)."
+fix = "Handle the error (recover, map to a user message, rethrow) or remove the try/catch. If ignoring is intentional, put a comment explaining why inside the block."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''(catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null)\s*\))'''
+
+[[check]]
+id = "react.no-commented-out-code"
+standard = "PES-CLEAN-006"
+severity = "warning"
+message = "Commented-out code found."
+fix = "Delete the commented-out code (version control keeps history)."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''^\s*//\s*(const|let|var|import|export|return|if\s*\(|for\s*\(|function|class)\b.*[;{})]\s*$'''
+
+# ---------------------------------------------------------------- COMPLEXITY
+
+[[check]]
+id = "react.complexity-rule"
+standard = "PES-CPLX-001"
+message = "ESLint `complexity` is not configured with a limit of 10 or lower."
+fix = "In eslint.config.js set `complexity: ['error', 10]` and refactor functions that exceed it (extract functions, use lookup tables). `npm run lint` enforces it."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''\bcomplexity['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*(10|[1-9])\s*\]'''
+
+[[check]]
+id = "react.max-depth-rule"
+standard = "PES-CPLX-002"
+message = "ESLint `max-depth` is not configured with a limit of 3 or lower."
+fix = "In eslint.config.js set `'max-depth': ['error', 3]` and flatten nesting with guard clauses or extracted functions."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-depth['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*[1-3]\s*\]'''
+
+[[check]]
+id = "react.max-params-rule"
+standard = "PES-CPLX-003"
+message = "ESLint `max-params` is not configured with a limit of 4 or lower."
+fix = "In eslint.config.js set `'max-params': ['error', 4]` and group long parameter lists into a typed options object."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-params['"]?\s*:\s*\[\s*['"]error['"]\s*,\s*[1-4]\s*\]'''
+
+[[check]]
+id = "react.max-lines-per-function-rule"
+standard = "PES-CPLX-004"
+message = "ESLint `max-lines-per-function` is not enabled."
+fix = "In eslint.config.js set `'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }]` and split long functions and components."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''max-lines-per-function['"]?\s*:\s*\[\s*['"]error['"]'''
+
+[[check]]
+id = "react.no-else-return-rule"
+standard = "PES-CPLX-005"
+message = "ESLint `no-else-return` is not enabled."
+fix = "In eslint.config.js set `'no-else-return': ['error', { allowElseIf: false }]` and use early returns instead of `else` after `return`."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''no-else-return['"]?\s*:\s*\[?\s*['"]error['"]'''
+
+# ---------------------------------------------------------------- ARCHITECTURE
+
+[[check]]
+id = "react.module-boundaries-rule"
+standard = "PES-ARCH-001"
+message = "Module boundaries (features -> core/shared, no feature-to-feature imports) are not enforced by ESLint."
+fix = "In eslint.config.js enable `import-x/no-restricted-paths` with zones: core must not import features, shared must not import features or core, and each feature must not import another feature."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''import-x/no-restricted-paths'''
+
+[[check]]
+id = "react.no-feature-imports-in-core-shared"
+standard = "PES-ARCH-001"
+message = "core/shared imports from a feature; dependencies must point from features to core/shared, never the reverse."
+fix = "Move the shared code into src/shared (or src/core) and import it from there in the feature; pass feature data into core/shared through props or callbacks."
+kind = "forbid_pattern"
+glob = "src/{core,shared}/**/*.{ts,tsx}"
+pattern = '''(from|import)\s*\(?\s*['"]\.[^'"]*/features/'''
+
+[[check]]
+id = "react.no-core-imports-in-shared"
+standard = "PES-ARCH-001"
+message = "shared imports from core; shared must not depend on anything else in the app."
+fix = "Move the needed code into src/shared, or pass the data in through props instead of importing core modules."
+kind = "forbid_pattern"
+glob = "src/shared/**/*.{ts,tsx}"
+pattern = '''(from|import)\s*\(?\s*['"]\.[^'"]*/core/'''
+
+[[check]]
+id = "react.no-fetch-in-components"
+standard = "PES-ARCH-002"
+message = "A component talks to the network directly (fetch/XMLHttpRequest/axios); components must only render and delegate."
+fix = "Move the call into a typed data/*-api.ts module (using core/http `request`), expose state through a hook in state/ and call that hook from the component."
+kind = "forbid_pattern"
+glob = "src/**/*.tsx"
+pattern = '''(\bXMLHttpRequest\b|\bfetch\s*\(|from\s+['"]axios['"])'''
+exclude = ["**/*.test.tsx"]
+
+[[check]]
+id = "react.import-cycle-rule"
+standard = "PES-ARCH-006"
+message = "Circular imports are not prevented: ESLint `import-x/no-cycle` is not enabled."
+fix = "In eslint.config.js enable `'import-x/no-cycle': ['error', { maxDepth: Infinity }]` (plugin eslint-plugin-import-x) and break reported cycles by extracting the shared piece into a third module."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''import-x/no-cycle'''
+
+# ---------------------------------------------------------------- TESTING
+
+[[check]]
+id = "react.test-files-exist"
+standard = "PES-TEST-001"
+message = "No unit tests found (*.test.ts / *.test.tsx with `it(`/`test(`)."
+fix = "Add *.test.ts(x) files next to the code under test; every component, hook, API module and validator needs behaviour tests. Run them with `npm test`."
+kind = "file_contains"
+glob = "src/**/*.test.{ts,tsx}"
+pattern = '''\b(it|test)(\.each\([^)]*\))?\s*\('''
+
+[[check]]
+id = "react.no-focused-or-skipped-tests"
+standard = "PES-TEST-001"
+message = "A focused (.only) or skipped (.skip/.todo) test is committed; the suite silently stops covering code."
+fix = "Remove `.only`/`.skip`/`.todo`/`xit`/`fit`: fix the test or delete it."
+kind = "forbid_pattern"
+glob = "src/**/*.test.{ts,tsx}"
+pattern = '''(\b(it|test|describe)\.(only|skip|todo)\b|\b(fit|xit|fdescribe|xdescribe)\s*\()'''
+
+[[check]]
+id = "react.test"
+standard = "PES-TEST-001"
+phase = "full"
+message = "`npm test` fails: unit tests do not pass."
+fix = "Run `npm test`, fix the failing tests or the code they exercise. Never weaken assertions to get green."
+kind = "command"
+run = ["npm", "test"]
+tool = "npm"
+timeout_secs = 900
+
+[[check]]
+id = "react.no-tautological-tests"
+standard = "PES-TEST-002"
+message = "A tautological assertion was found (expect on a literal such as `expect(true).toBe(true)`)."
+fix = "Assert on observable behaviour: rendered DOM (Testing Library queries by role), callbacks called, or requests made through a mocked fetch."
+kind = "forbid_pattern"
+glob = "src/**/*.test.{ts,tsx}"
+pattern = '''\bexpect\(\s*(true|false|null|undefined|-?\d+(\.\d+)?|'[^']*'|"[^"]*")\s*\)\s*\.\s*(not\s*\.\s*)?to\w+\('''
+
+[[check]]
+id = "react.no-empty-tests"
+standard = "PES-TEST-002"
+message = "A test has an empty body; it passes while verifying nothing."
+fix = "Implement the test with real assertions or delete it."
+kind = "forbid_pattern"
+glob = "src/**/*.test.{ts,tsx}"
+pattern = '''\b(it|test)(\.each\([^)]*\))?\(\s*[^,]+,\s*(async\s*)?(\(\s*[\w,\s]*\)|\w+)\s*=>\s*\{\s*\}\s*\)'''
+
+[[check]]
+id = "react.expect-expect-rule"
+standard = "PES-TEST-002"
+message = "ESLint `vitest/expect-expect` is not enabled, so tests without assertions are not detected."
+fix = "In eslint.config.js enable `'vitest/expect-expect': 'error'` for **/*.test.{ts,tsx} (plugin @vitest/eslint-plugin)."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''vitest/expect-expect'''
+
+[[check]]
+id = "react.deterministic-tests"
+standard = "PES-TEST-007"
+severity = "warning"
+message = "A test uses real timers, the real clock or real network (setTimeout/setInterval/Date.now/new Date()/fetch), which makes tests flaky."
+fix = "Use vi.useFakeTimers() with vi.setSystemTime(...) or inject a clock; stub the network with vi.stubGlobal('fetch', ...). If a use is genuinely safe, record an exception."
+kind = "forbid_pattern"
+glob = "src/**/*.test.{ts,tsx}"
+pattern = '''(\bsetTimeout\s*\(|\bsetInterval\s*\(|\bDate\.now\s*\(|\bnew Date\s*\(\s*\)|(^|[^.\w])fetch\s*\()'''
+
+# ---------------------------------------------------------------- SECURITY
+
+[[check]]
+id = "react.no-unsafe-html"
+standard = "PES-SEC-003"
+message = "Unsafe HTML injection found (dangerouslySetInnerHTML/innerHTML/outerHTML/insertAdjacentHTML/document.write)."
+fix = "Render text and elements with JSX ({value}). Never inject raw HTML; if rich text is unavoidable, sanitize it server-side and record an exception with a reason."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''(\bdangerouslySetInnerHTML\b|\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b|\bdocument\.write(ln)?\s*\()'''
+exclude = ["**/*.test.ts", "**/*.test.tsx"]
+
+[[check]]
+id = "react.unsafe-html-lint-rule"
+standard = "PES-SEC-003"
+message = "ESLint does not forbid dangerouslySetInnerHTML and innerHTML assignment."
+fix = "In eslint.config.js add `no-restricted-syntax` selectors for the JSX attribute dangerouslySetInnerHTML and for assignments to innerHTML/outerHTML."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''(?s)no-restricted-syntax.*dangerouslySetInnerHTML.*innerHTML'''
+
+[[check]]
+id = "react.https-only-urls"
+standard = "PES-SEC-007"
+message = "A hard-coded plain http:// URL (non-localhost) was found."
+fix = "Use https:// or a relative URL (e.g. /api) resolved through API_BASE_URL; configure per-environment hosts through VITE_* variables outside source."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''http://([a-km-zA-Z02-9]|l[^o]|1[^2])'''
+exclude = ["**/*.test.ts", "**/*.test.tsx"]
+
+[[check]]
+id = "react.audit"
+standard = "PES-SEC-011"
+phase = "full"
+message = "`npm audit --audit-level=high` reports high or critical vulnerabilities (or could not reach the registry)."
+fix = "Run `npm audit`, then `npm audit fix` or upgrade the affected packages (`npm update <pkg>`); if no fix exists, record an exception with a reason and an expiry date."
+kind = "command"
+run = ["npm", "audit", "--audit-level=high"]
+tool = "npm"
+timeout_secs = 300
+
+[[check]]
+id = "react.no-eval"
+standard = "PES-SEC-012"
+message = "Dynamic code evaluation found (eval, new Function, string timers)."
+fix = "Remove it: use a lookup table of functions, JSON.parse for data, or a typed strategy. Never build code from strings."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''(\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(\s*['"`]|\bset(Timeout|Interval)\s*\(\s*['"`])'''
+
+# ---------------------------------------------------------------- PERFORMANCE
+
+[[check]]
+id = "react.budget-script"
+standard = "PES-PERF-006"
+message = "The bundle-size budget script is missing; bundle growth is not enforced."
+fix = "Restore scripts/check-bundle-size.mjs (reads dist/.vite/manifest.json, measures gzip sizes, exits 1 over the limits)."
+kind = "file_exists"
+paths = ["scripts/check-bundle-size.mjs"]
+
+[[check]]
+id = "react.budget-in-build"
+standard = "PES-PERF-006"
+message = "The `build` script does not run the bundle-size budget check."
+fix = 'Set the package.json script "build" to "tsc --noEmit && vite build && node scripts/check-bundle-size.mjs".'
+kind = "file_contains"
+glob = "package.json"
+pattern = '''"build"\s*:\s*"[^"]*check-bundle-size'''
+
+[[check]]
+id = "react.build-manifest"
+standard = "PES-PERF-006"
+message = "Vite does not emit a build manifest, so the budget script cannot measure the bundle."
+fix = "In vite.config.ts set `build: { manifest: true }`."
+kind = "file_contains"
+glob = "vite.config.{ts,js,mjs}"
+pattern = '''manifest\s*:\s*true'''
+
+[[check]]
+id = "react.build"
+standard = "PES-PERF-006"
+phase = "full"
+message = "`npm run build` fails (type error, build error, or a bundle budget exceeded)."
+fix = "Run `npm run build`; fix the reported error. For budget errors reduce the bundle (lazy-load routes, drop dependencies) instead of raising the limits."
+kind = "command"
+run = ["npm", "run", "build"]
+tool = "npm"
+timeout_secs = 900
+
+[[check]]
+id = "react.lazy-routes"
+standard = "PES-PERF-008"
+severity = "warning"
+message = "The route table defines no lazy-loaded route."
+fix = "Load feature pages with the router's `lazy: async () => { const { Page } = await import('../features/<x>/Page'); return { Component: Page }; }` (or React.lazy + Suspense)."
+kind = "file_contains"
+glob = "src/app/routes.{ts,tsx}"
+pattern = '''(\blazy\s*:|\blazy\s*\()'''
+
+[[check]]
+id = "react.no-unmanaged-listeners"
+standard = "PES-PERF-009"
+severity = "warning"
+message = "A component registers a listener/subscription/interval directly; unmanaged ones leak."
+fix = "Move it into a custom hook (use-*.ts) inside useEffect and return a cleanup function that removes it, or use a library hook that does."
+kind = "forbid_pattern"
+glob = "src/**/*.tsx"
+pattern = '''(\.addEventListener\s*\(|\.subscribe\s*\(|\bsetInterval\s*\()'''
+exclude = ["**/*.test.tsx"]
+
+# ---------------------------------------------------------------- FRONTEND
+
+[[check]]
+id = "react.component-size"
+standard = "PES-FE-001"
+severity = "warning"
+message = "A component file is over 150 lines; split it into container and presentational components."
+fix = "Extract presentational child components (props/callbacks only) and move logic into a hook."
+kind = "max_lines"
+glob = "src/**/*.tsx"
+max = 150
+exclude = ["**/*.test.tsx"]
+
+[[check]]
+id = "react.a11y-lint-rules"
+standard = "PES-FE-003"
+message = "JSX accessibility lint rules (eslint-plugin-jsx-a11y) are not enabled."
+fix = "In eslint.config.js extend `jsxA11y.flatConfigs.recommended` (package eslint-plugin-jsx-a11y) and keep `npm run lint` in CI."
+kind = "file_contains"
+glob = "eslint.config.{js,mjs,cjs,ts}"
+pattern = '''jsx-a11y'''
+
+[[check]]
+id = "react.no-form-casts"
+standard = "PES-FE-004"
+severity = "warning"
+message = "A form value is read through a type cast (`event.target as ...`), bypassing type safety."
+fix = "Use typed handlers (`event.target.value` is already `string`), controlled state and a type guard or parser for narrowed values such as enums."
+kind = "forbid_pattern"
+glob = "src/**/*.tsx"
+pattern = '''\b(event|e)\.(target|currentTarget)\s+as\s'''
+exclude = ["**/*.test.tsx"]
+
+[[check]]
+id = "react.http-error-handling"
+standard = "PES-FE-005"
+severity = "warning"
+message = "No central HTTP error handling: core/http does not publish failures through `onApiError`."
+fix = "Keep `onApiError` and `ApiError` in src/core/http/http-client.ts and subscribe once in the NotificationProvider so every failed request is shown to the user."
+kind = "file_contains"
+glob = "src/core/http/http-client.ts"
+pattern = '''(?s)export function onApiError.*\bfail\b'''
+
+[[check]]
+id = "react.typed-api-calls"
+standard = "PES-FE-006"
+severity = "warning"
+message = "A network call bypasses the typed `request(path, parse)` wrapper (raw fetch or an unchecked `.json() as T` cast)."
+fix = "Call `request(path, parseX)` from core/http and validate the payload with a parser/type guard declared in the feature's data/ folder."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''(^|[^.\w])fetch\s*\(|\.json\(\)\s+as\s'''
+exclude = ["src/core/http/**", "**/*.test.ts", "**/*.test.tsx"]
+
+[[check]]
+id = "react.no-eager-routes"
+standard = "PES-FE-010"
+severity = "warning"
+message = "The app imports a feature page statically, which puts it in the initial bundle."
+fix = "Do not `import` from features/ in the app shell; load the page in the route's `lazy` function with a dynamic import()."
+kind = "forbid_pattern"
+glob = "src/app/**/*.{ts,tsx}"
+pattern = '''^import\s[^;]*from\s+['"][^'"]*/features/'''
+exclude = ["**/*.test.ts", "**/*.test.tsx"]
+
+# ---------------------------------------------------------------- OBSERVABILITY
+
+[[check]]
+id = "react.no-console"
+standard = "PES-OBS-001"
+message = "console.* output found in application code."
+fix = "Remove it or route diagnostics through a logger module/the notification provider; never log to the console from src (tests excluded)."
+kind = "forbid_pattern"
+glob = "src/**/*.{ts,tsx}"
+pattern = '''\bconsole\s*\.\s*(log|info|warn|error|debug|trace|dir|table)\b'''
+exclude = ["**/*.test.ts", "**/*.test.tsx"]

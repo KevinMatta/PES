@@ -1,0 +1,39 @@
+using System.ComponentModel.DataAnnotations;
+using [[ Name ]].Modules.Orders.Application;
+
+namespace [[ Name ]].Modules.Orders.Endpoints;
+
+/// <summary>
+/// Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.
+/// Keep request types public: the validation source generator skips internal types.
+/// </summary>
+public sealed record PlaceOrderRequest(
+    [property: Required] Guid? ItemId,
+    [property: Range(1, 100)] int Quantity);
+
+internal sealed record OrderResponse(Guid Id, Guid ItemId, int Quantity);
+
+internal static class OrdersEndpoints
+{
+    public static IEndpointRouteBuilder MapOrders(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/orders").WithTags("Orders");
+        group.MapGet("/{id:guid}", GetAsync);
+        group.MapPost("/", PlaceAsync);
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, OrderService orders, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindAsync(id, cancellationToken);
+        return order is null ? TypedResults.NotFound() : TypedResults.Ok(new OrderResponse(order.Id, order.ItemId, order.Quantity));
+    }
+
+    private static async Task<IResult> PlaceAsync(PlaceOrderRequest request, OrderService orders, CancellationToken cancellationToken)
+    {
+        var order = await orders.PlaceAsync(request.ItemId!.Value, request.Quantity, cancellationToken);
+        return order is null
+            ? TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, detail: "The item does not exist in the catalog.")
+            : TypedResults.Created($"/api/orders/{order.Id}", new OrderResponse(order.Id, order.ItemId, order.Quantity));
+    }
+}

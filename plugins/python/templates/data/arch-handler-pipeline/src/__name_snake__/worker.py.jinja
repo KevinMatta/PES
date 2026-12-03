@@ -1,0 +1,52 @@
+"""The worker loop: poll, process, ack; stop gracefully on a signal."""
+
+import logging
+import signal
+import threading
+
+from [[ name_snake ]].health import Health
+from [[ name_snake ]].pipeline import HandlerPipeline
+from [[ name_snake ]].ports import MessageSource
+
+logger = logging.getLogger(__name__)
+
+POLL_TIMEOUT = 0.5
+
+
+class Worker:
+    def __init__(self, source: MessageSource, pipeline: HandlerPipeline, health: Health) -> None:
+        self._source = source
+        self._pipeline = pipeline
+        self._health = health
+        self.stop = threading.Event()
+
+    def run(self, *, stop_when_idle: bool = False) -> int:
+        """Process messages until `stop` is set (or the source is idle with `stop_when_idle`).
+
+        A message already being handled always finishes and is acknowledged before the loop exits.
+        Returns the number of messages handled.
+        """
+        handled = 0
+        while not self.stop.is_set():
+            self._health.beat()
+            message = self._source.poll(POLL_TIMEOUT)
+            if message is None:
+                if stop_when_idle:
+                    break
+                continue
+            outcome = self._pipeline.process(message)
+            self._source.ack(message)
+            handled += 1
+            logger.info("message handled", extra={"message_id": message.id, "outcome": outcome})
+        return handled
+
+
+def install_signal_handlers(worker: Worker) -> None:
+    """Translate SIGINT/SIGTERM into a graceful stop."""
+
+    def request_stop(signum: int, _frame: object) -> None:
+        logger.info("shutdown requested", extra={"signal": signum})
+        worker.stop.set()
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)

@@ -1,0 +1,1 @@
+{ "scripts": { "build": "vue-tsc --noEmit && vite build && node scripts/check-bundle-size.mjs" } }

@@ -1,0 +1,30 @@
+use [[ name_snake ]]::commands::{greet, sum};
+use [[ name_snake ]]::error::AppError;
+
+#[test]
+fn greet_uses_the_given_name() {
+    assert_eq!(greet::run("Ada", false), Ok("Hello, Ada!".to_owned()));
+}
+
+#[test]
+fn greet_can_shout() {
+    assert_eq!(greet::run("Ada", true), Ok("HELLO, ADA!".to_owned()));
+}
+
+#[test]
+fn greet_rejects_a_blank_name() {
+    assert!(matches!(
+        greet::run("   ", false),
+        Err(AppError::InvalidInput(_))
+    ));
+}
+
+#[test]
+fn sum_adds_values_including_negatives() {
+    assert_eq!(sum::run(&[4, -1, 10]), Ok("13".to_owned()));
+}
+
+#[test]
+fn sum_reports_overflow() {
+    assert_eq!(sum::run(&[i64::MAX, 1]), Err(AppError::Overflow));
+}

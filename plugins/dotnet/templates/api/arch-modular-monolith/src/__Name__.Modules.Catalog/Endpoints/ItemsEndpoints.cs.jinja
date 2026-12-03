@@ -1,0 +1,44 @@
+using System.ComponentModel.DataAnnotations;
+using [[ Name ]].Modules.Catalog.Application;
+
+namespace [[ Name ]].Modules.Catalog.Endpoints;
+
+/// <summary>
+/// Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.
+/// Keep request types public: the validation source generator skips internal types.
+/// </summary>
+public sealed record CreateItemRequest(
+    [property: Required, StringLength(100, MinimumLength = 1)] string Name,
+    [property: Range(1, 1000)] int Quantity);
+
+internal sealed record ItemResponse(Guid Id, string Name, int Quantity);
+
+internal static class ItemsEndpoints
+{
+    public static IEndpointRouteBuilder MapItems(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/items").WithTags("Catalog");
+        group.MapGet("/", ListAsync);
+        group.MapGet("/{id:guid}", GetAsync);
+        group.MapPost("/", CreateAsync);
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListAsync(CatalogService catalog, CancellationToken cancellationToken)
+    {
+        var items = await catalog.ListAsync(cancellationToken);
+        return TypedResults.Ok(items.Select(item => new ItemResponse(item.Id, item.Name, item.Quantity)));
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, CatalogService catalog, CancellationToken cancellationToken)
+    {
+        var item = await catalog.FindAsync(id, cancellationToken);
+        return item is null ? TypedResults.NotFound() : TypedResults.Ok(new ItemResponse(item.Id, item.Name, item.Quantity));
+    }
+
+    private static async Task<IResult> CreateAsync(CreateItemRequest request, CatalogService catalog, CancellationToken cancellationToken)
+    {
+        var item = await catalog.CreateAsync(request.Name, request.Quantity, cancellationToken);
+        return TypedResults.Created($"/api/items/{item.Id}", new ItemResponse(item.Id, item.Name, item.Quantity));
+    }
+}

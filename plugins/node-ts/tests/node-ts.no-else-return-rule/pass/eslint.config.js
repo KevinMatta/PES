@@ -1,0 +1,1 @@
+'no-else-return': ['error', { allowElseIf: false }],

@@ -1,0 +1,5 @@
+# Tests: descriptive underscore names are allowed.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1502.severity = none

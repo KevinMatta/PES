@@ -1,0 +1,67 @@
+from [[ name_snake ]].adapters.memory import (
+    InMemoryIdempotencyStore,
+    InMemoryLedger,
+    InMemoryQueue,
+    ListDeadLetterSink,
+)
+from [[ name_snake ]].handlers.order_created import OrderCreatedHandler
+from [[ name_snake ]].health import Health
+from [[ name_snake ]].messages import Message
+from [[ name_snake ]].pipeline import HandlerPipeline
+from [[ name_snake ]].worker import Worker
+
+
+def make_worker() -> tuple[Worker, InMemoryQueue, InMemoryLedger, ListDeadLetterSink]:
+    ledger, dead, source = InMemoryLedger(), ListDeadLetterSink(), InMemoryQueue()
+    pipeline = HandlerPipeline(
+        {"order.created": OrderCreatedHandler(ledger)}, InMemoryIdempotencyStore(), dead
+    )
+    return Worker(source, pipeline, Health()), source, ledger, dead
+
+
+def order(message_id: str, order_id: str) -> Message:
+    payload = {"order_id": order_id, "quantity": "1", "unit_price_cents": "100"}
+    return Message(id=message_id, type="order.created", payload=payload)
+
+
+def test_worker_drains_the_queue_and_stops_when_idle() -> None:
+    worker, source, ledger, _ = make_worker()
+    for number in range(3):
+        source.put(order(f"m{number}", f"o{number}"))
+
+    handled = worker.run(stop_when_idle=True)
+
+    assert handled == 3
+    assert set(ledger.entries) == {"o0", "o1", "o2"}
+
+
+def test_redelivered_message_changes_the_ledger_once() -> None:
+    worker, source, ledger, _ = make_worker()
+    source.put(order("same", "o1"))
+    source.put(order("same", "o1"))
+
+    worker.run(stop_when_idle=True)
+
+    assert ledger.entries == {"o1": 100}
+
+
+def test_stop_requested_before_run_leaves_queued_messages_untouched() -> None:
+    worker, source, ledger, _ = make_worker()
+    source.put(order("m1", "o1"))
+    worker.stop.set()
+
+    assert worker.run() == 0
+    assert ledger.entries == {}
+    assert source.poll(0) is not None
+
+
+def test_health_reports_recent_heartbeat() -> None:
+    now = [100.0]
+    health = Health(clock=lambda: now[0])
+
+    now[0] = 104.0
+    assert health.is_healthy(max_age=5)
+    now[0] = 110.0
+    assert not health.is_healthy(max_age=5)
+    health.beat()
+    assert health.is_healthy(max_age=5)

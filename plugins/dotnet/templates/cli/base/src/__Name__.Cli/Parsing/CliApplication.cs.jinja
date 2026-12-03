@@ -1,0 +1,45 @@
+using System.CommandLine;
+using [[ Name ]].Cli.Commands;
+
+namespace [[ Name ]].Cli.Parsing;
+
+/// <summary>
+/// Presentation layer: declares the command line with System.CommandLine and maps it to the command layer.
+/// It owns parsing, help and usage errors (exit code 2); commands own behaviour and every other exit code.
+/// </summary>
+public static class CliApplication
+{
+    public static async Task<int> RunAsync(string[] args, CommandContext context)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var parseResult = BuildRootCommand(context).Parse(args);
+        if (parseResult.Errors.Count > 0)
+        {
+            foreach (var error in parseResult.Errors)
+            {
+                await context.Error.WriteLineAsync(error.Message);
+            }
+
+            await context.Error.WriteLineAsync("Run with --help to see the available commands.");
+            return ExitCodes.Usage;
+        }
+
+        return await parseResult.InvokeAsync(new InvocationConfiguration { Output = context.Out, Error = context.Error });
+    }
+
+    private static RootCommand BuildRootCommand(CommandContext context)
+    {
+        var name = new Argument<string>("name") { Description = "Who to greet." };
+        var shout = new Option<bool>("--shout") { Description = "Print the greeting in upper case." };
+        var greet = new Command("greet", "Print a greeting.") { name, shout };
+        greet.SetAction(result => GreetCommand.Execute(new GreetRequest(result.GetValue(name)!, result.GetValue(shout)), context));
+
+        var numbers = new Argument<double[]>("numbers") { Description = "Numbers to add.", Arity = ArgumentArity.OneOrMore };
+        var sum = new Command("sum", "Add numbers and print the total.") { numbers };
+        sum.SetAction(result => SumCommand.Execute(new SumRequest(result.GetValue(numbers)!), context));
+
+        return new RootCommand("[[ Name ]] command line tool.") { greet, sum };
+    }
+}

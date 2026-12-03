@@ -1,0 +1,1 @@
+extends: [tseslint.configs.strictTypeChecked]

@@ -1,0 +1,39 @@
+#![forbid(unsafe_code)]
+
+use std::sync::Arc;
+
+use tokio_util::sync::CancellationToken;
+
+use [[ name_snake ]]::handler::{Idempotent, WordCountHandler};
+use [[ name_snake ]]::queue::{InMemoryQueue, Message};
+use [[ name_snake ]]::worker::Worker;
+use [[ name_snake ]]::{shutdown, telemetry};
+
+const MAX_ATTEMPTS: u32 = 3;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    telemetry::init()?;
+    let queue = Arc::new(InMemoryQueue::new());
+    queue
+        .push(Message::new("demo-1", "hello from the demo queue"))
+        .await;
+    queue.push(Message::new("demo-2", "second message")).await;
+
+    let token = CancellationToken::new();
+    let stopper = token.clone();
+    tokio::spawn(async move {
+        shutdown::signal().await;
+        tracing::info!("shutdown signal received, finishing the current message");
+        stopper.cancel();
+    });
+
+    let worker = Worker::new(
+        queue,
+        Idempotent::new(WordCountHandler::new()),
+        MAX_ATTEMPTS,
+    );
+    let summary = worker.run(token).await;
+    tracing::info!(?summary, "exiting");
+    Ok(())
+}

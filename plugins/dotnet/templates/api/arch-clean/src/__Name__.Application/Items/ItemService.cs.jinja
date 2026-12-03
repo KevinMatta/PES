@@ -1,0 +1,20 @@
+using [[ Name ]].Domain.Items;
+
+namespace [[ Name ]].Application.Items;
+
+/// <summary>Use cases of the Items feature. Orchestrates domain objects and ports; knows nothing about HTTP or storage.</summary>
+public sealed class ItemService(IItemRepository items)
+{
+    public async Task<Item> CreateAsync(string name, int quantity, CancellationToken cancellationToken)
+    {
+        var item = Item.Create(name, quantity);
+        await items.AddAsync(item, cancellationToken);
+        return item;
+    }
+
+    public Task<Item?> FindAsync(Guid id, CancellationToken cancellationToken)
+        => items.FindAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<Item>> ListAsync(CancellationToken cancellationToken)
+        => items.ListAsync(cancellationToken);
+}

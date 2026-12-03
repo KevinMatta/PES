@@ -1,0 +1,13 @@
+id = "enterprise-application"
+name = "Enterprise Application"
+description = "Long-lived, multi-team system: explicit layers, strict boundaries, full documentation and governance"
+ecosystems = ["dotnet"]
+architecture = "clean"
+include_categories = ["*"]
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-DB-001", "PES-SEC-009", "PES-TEST-005", "PES-TEST-009", "PES-API-004", "PES-API-008", "PES-DEP-002", "PES-DEP-003", "PES-DOC-005"]
+tags = ["api", "backend", "database"]
+testing = "unit + integration + architecture tests (layer rules) + contract tests; coverage floor set per module"
+security = "strict: auth fallback policy, audit logging, least privilege, dependency and license scanning"
+performance = "budgets per endpoint documented; query review for N+1; load test for critical paths"
+documentation = ["README", "ADR", "OpenAPI", "C4 context/container/component", "operations runbook"]
+agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "database-engineering", "security-audit", "performance-analysis", "refactoring", "documentation"]

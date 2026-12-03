@@ -1,0 +1,28 @@
+id = "svelte"
+name = "Svelte"
+version = "0.1.0"
+kind = "frontend"
+languages = ["typescript"]
+tags = ["svelte", "frontend"]
+detect = ["**/svelte.config.js", "**/src/routes/+layout.svelte"]
+
+[[tool]]
+name = "node"
+min_major = 22
+purpose = "SvelteKit 3 (Node >=22.17), Vite 8, Vitest 5 and ESLint 10"
+install_hint = "https://nodejs.org/en/download"
+
+[[tool]]
+name = "npm"
+purpose = "dependency install (lockfile), scripts, npm audit"
+install_hint = "https://nodejs.org/en/download (npm ships with Node.js)"
+
+[[stack]]
+id = "svelte"
+description = "Svelte 5 SPA (runes, TypeScript strict) on SvelteKit with adapter-static: feature folders, lazy route chunks, typed fetch wrapper with central error handling, typed validated form, strict ESLint (eslint-plugin-svelte, compiler a11y checks), Prettier, Vitest and an enforced bundle budget"
+template = "templates/app"
+default_profile = "frontend-app"
+profiles = ["frontend-app", "fullstack"]
+architectures = ["feature-folders"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "test"], ["npm", "run", "build"]]

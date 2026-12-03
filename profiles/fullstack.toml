@@ -1,0 +1,13 @@
+id = "fullstack"
+name = "Fullstack Application"
+description = "Backend API plus SPA in one repository, with a shared contract (OpenAPI)"
+ecosystems = ["dotnet", "angular"]
+architecture = "modular-monolith + feature-folders"
+include_categories = ["*"]
+include_standards = ["PES-OBS-003", "PES-DB-001"]
+tags = ["api", "backend", "frontend", "database"]
+testing = "unit + integration on the API, component tests on the SPA, contract check against OpenAPI"
+security = "baseline on both sides; CORS restricted to the SPA origin"
+performance = "async API; bundle budgets on the SPA"
+documentation = ["README", "ADR", "OpenAPI", "C4 context/container"]
+agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "frontend-engineering", "security-audit", "documentation"]

@@ -1,0 +1,39 @@
+"""Architecture rules for the pipeline layout (PES-ARCH-001, PES-ARCH-006).
+
+`models` <- `stages/*` <- `runner` <- `__main__`. Stages are independent of each other and of the
+runner, so each stage is testable alone and the stage order lives in exactly one place.
+"""
+
+from _archlib import PACKAGE, find_cycle, forbidden_edges, import_graph
+
+
+def test_models_import_nothing_from_the_package() -> None:
+    forbidden = (f"{PACKAGE}.stages", f"{PACKAGE}.runner", f"{PACKAGE}.__main__")
+
+    assert forbidden_edges(import_graph(), f"{PACKAGE}.models", forbidden) == []
+
+
+def test_stages_depend_only_on_models() -> None:
+    graph = import_graph()
+    stages = f"{PACKAGE}.stages"
+    allowed = {f"{PACKAGE}.models", stages}
+    violations = [
+        f"{module} -> {target}"
+        for module, targets in graph.items()
+        if module.startswith(stages)
+        for target in sorted(targets)
+        if target not in allowed
+    ]
+
+    assert violations == []
+
+
+def test_only_the_main_module_imports_the_runner() -> None:
+    graph = import_graph()
+    importers = [m for m, targets in graph.items() if f"{PACKAGE}.runner" in targets]
+
+    assert importers == [f"{PACKAGE}.__main__"]
+
+
+def test_no_import_cycles() -> None:
+    assert find_cycle(import_graph()) == []

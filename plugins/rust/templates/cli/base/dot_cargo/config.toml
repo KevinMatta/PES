@@ -1,0 +1,3 @@
+# Warnings are errors for every build, test and clippy run (PES-QUAL-001).
+[build]
+rustflags = ["-D", "warnings"]

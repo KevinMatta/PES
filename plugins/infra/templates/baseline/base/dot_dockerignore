@@ -1,0 +1,11 @@
+.git/
+.github/
+.pes/
+docs/
+deploy/
+*.md
+**/.env
+**/node_modules/
+**/target/
+**/bin/
+**/obj/

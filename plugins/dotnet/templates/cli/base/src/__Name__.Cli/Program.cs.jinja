@@ -1,0 +1,8 @@
+using [[ Name ]].Cli.Commands;
+using [[ Name ]].Cli.Parsing;
+
+// Composition root: the only place that touches the real console. Everything below receives writers, so tests can capture output.
+return await CliApplication.RunAsync(args, new CommandContext(Console.Out, Console.Error));
+
+/// <summary>Entry point marker so tests can reference the executable's assembly.</summary>
+public partial class Program;

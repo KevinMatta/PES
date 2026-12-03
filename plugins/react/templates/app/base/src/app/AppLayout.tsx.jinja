@@ -1,0 +1,24 @@
+import { NavLink, Outlet } from 'react-router';
+
+import { NotificationBanner } from '../core/notifications/NotificationBanner';
+
+/** Application shell: skip link, navigation landmark, main landmark and global notifications. */
+export function AppLayout() {
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="app-header">
+        <strong>[[ name ]]</strong>
+        <nav aria-label="Main">
+          <NavLink to="/tasks">Tasks</NavLink>
+        </nav>
+      </header>
+      <main id="main" className="app-main" tabIndex={-1}>
+        <Outlet />
+      </main>
+      <NotificationBanner />
+    </>
+  );
+}

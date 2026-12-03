@@ -1,0 +1,28 @@
+using System.Collections.Concurrent;
+
+namespace [[ Name ]].Api.Features.Items;
+
+internal sealed class InMemoryItemStore : IItemStore
+{
+    private readonly ConcurrentDictionary<Guid, Item> _items = new();
+
+    public Task<Item> AddAsync(string name, int quantity, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var item = new Item(Guid.NewGuid(), name, quantity);
+        _items[item.Id] = item;
+        return Task.FromResult(item);
+    }
+
+    public Task<Item?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_items.GetValueOrDefault(id));
+    }
+
+    public Task<IReadOnlyList<Item>> ListAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<Item>>([.. _items.Values.OrderBy(item => item.Name, StringComparer.Ordinal)]);
+    }
+}

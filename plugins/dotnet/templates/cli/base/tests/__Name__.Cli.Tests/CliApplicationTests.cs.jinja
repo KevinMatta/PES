@@ -1,0 +1,88 @@
+using System.Diagnostics;
+using [[ Name ]].Cli.Commands;
+using [[ Name ]].Cli.Parsing;
+
+namespace [[ Name ]].Cli.Tests;
+
+/// <summary>Argument parsing and exit codes, in process (fast) and through the real executable (end to end).</summary>
+public sealed class CliApplicationTests : IDisposable
+{
+    private readonly StringWriter _output = new();
+    private readonly StringWriter _error = new();
+
+    public void Dispose()
+    {
+        _output.Dispose();
+        _error.Dispose();
+    }
+
+    private Task<int> RunAsync(params string[] args) => CliApplication.RunAsync(args, new CommandContext(_output, _error));
+
+    [Fact]
+    public async Task Greet_command_is_routed_with_its_option()
+    {
+        var exitCode = await RunAsync("greet", "Ada", "--shout");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal($"HELLO, ADA!{Environment.NewLine}", _output.ToString());
+    }
+
+    [Fact]
+    public async Task Sum_command_accepts_several_numbers()
+    {
+        var exitCode = await RunAsync("sum", "1", "2", "3");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal($"6{Environment.NewLine}", _output.ToString());
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("greet")]
+    [InlineData("sum", "one")]
+    public async Task Invalid_command_lines_exit_with_the_usage_code_and_explain_on_stderr(params string[] args)
+    {
+        var exitCode = await RunAsync(args);
+
+        Assert.Equal(ExitCodes.Usage, exitCode);
+        Assert.Empty(_output.ToString());
+        Assert.Contains("--help", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Help_lists_the_commands_and_succeeds()
+    {
+        var exitCode = await RunAsync("--help");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("greet", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sum", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Executable_prints_the_greeting_and_exits_with_the_command_exit_code()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (ok, okOutput) = await RunExecutableAsync(cancellationToken, "greet", "Ada");
+        var (bad, _) = await RunExecutableAsync(cancellationToken, "nope");
+
+        Assert.Equal(ExitCodes.Success, ok);
+        Assert.Equal("Hello, Ada!", okOutput.Trim());
+        Assert.Equal(ExitCodes.Usage, bad);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunExecutableAsync(CancellationToken cancellationToken, params string[] args)
+    {
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(typeof(Program).Assembly.Location);
+        foreach (var arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("The executable did not start.");
+        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return (process.ExitCode, output);
+    }
+}

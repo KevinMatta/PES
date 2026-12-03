@@ -1,0 +1,11 @@
+## React (frontend)
+- Layout: `src/app` (router, layout), `src/core` (fetch wrapper, notifications, config), `src/shared` (presentational, no feature/core imports), `src/features/<feature>` (lazy route; `data/` typed API + parsers, `state/` hooks, `ui/` presentational components, `*Page.tsx` container).
+- Dependencies point `features -> core, shared`, `core -> shared`; features never import each other (ESLint `import-x/no-restricted-paths`, `import-x/no-cycle`).
+- Commands (run in the React app directory): `npm run lint` (zero warnings), `npm test` (Vitest, single run), `npm run build` (type-check + bundle budget), `npm run format:check`, `npm run typecheck`, `npm run audit`.
+- Components are function components with hooks only (rules of hooks are lint errors); keep them under ~150 lines, props typed with `interface`, no `any`. Server calls never live in components: component -> hook in `state/` -> `data/*-api.ts` -> `core/http` `request(path, parse)`; payloads are validated by a parser, never cast.
+- HTTP failures are reported once by `core/http` (`onApiError` -> NotificationProvider); hooks only keep local state consistent.
+- Forms are controlled, validated with a pure function, show an accessible error (`aria-invalid`, `aria-describedby`, `role="alert"`) and have a label per control.
+- Never use `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `console.*`. Register listeners/intervals only inside `useEffect` in a hook and return the cleanup.
+- Routes are lazy: add a feature page with `lazy: async () => ({ Component: (await import(...)).Page })` in `src/app/routes.tsx`; never import a feature page statically.
+- Tests sit next to the code as `*.test.ts(x)`, query by role/label (Testing Library), stub `fetch` with `vi.stubGlobal`, and use no real timers or network.
+- Pinned toolchain: React 19, Vite 8, TypeScript ~6.0, Vitest 5, ESLint 9 (eslint-plugin-jsx-a11y does not support ESLint 10 yet); `npm install --save-exact` only when justified, commit `package-lock.json`.

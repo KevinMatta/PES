@@ -1,0 +1,109 @@
+using [[ Name ]].Worker.Abstractions;
+
+namespace [[ Name ]].Worker.Pipeline;
+
+/// <summary>
+/// Runs one delivery end to end: duplicate filter, handler dispatch, acknowledgement, retry and dead-lettering.
+/// The queue, store and handlers are abstractions, so the pipeline is unit-testable without a host or a broker.
+/// </summary>
+public sealed partial class MessagePipeline
+{
+    private readonly IMessageBroker _queue;
+    private readonly IIdempotencyStore _store;
+    private readonly Dictionary<string, IMessageHandler> _handlers;
+    private readonly WorkerOptions _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<MessagePipeline> _logger;
+
+    public MessagePipeline(
+        IMessageBroker queue,
+        IIdempotencyStore store,
+        IEnumerable<IMessageHandler> handlers,
+        IOptions<WorkerOptions> options,
+        TimeProvider time,
+        ILogger<MessagePipeline> logger)
+    {
+        _queue = queue;
+        _store = store;
+        _handlers = handlers.ToDictionary(handler => handler.MessageType, StringComparer.Ordinal);
+        _options = options.Value;
+        _time = time;
+        _logger = logger;
+    }
+
+    public async Task<ProcessingResult> ProcessAsync(QueueMessage message, CancellationToken cancellationToken)
+    {
+        if (!_handlers.TryGetValue(message.Type, out var handler))
+        {
+            LogUnknownType(message.Id, message.Type);
+            await _queue.DeadLetterAsync(message, $"No handler for type '{message.Type}'.", cancellationToken);
+            return ProcessingResult.DeadLettered;
+        }
+
+        if (!await _store.TryClaimAsync(message.Id, cancellationToken))
+        {
+            LogDuplicate(message.Id);
+            await _queue.CompleteAsync(message, cancellationToken);
+            return ProcessingResult.Duplicate;
+        }
+
+        try
+        {
+            await handler.HandleAsync(message, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return await InterruptAsync(message);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return await FailAsync(message, exception, cancellationToken);
+        }
+
+        await _queue.CompleteAsync(message, cancellationToken);
+        return ProcessingResult.Completed;
+    }
+
+    /// <summary>Shutdown interrupted the handler: hand the message back untouched so another delivery can finish it.</summary>
+    private async Task<ProcessingResult> InterruptAsync(QueueMessage message)
+    {
+        // The caller's token is already cancelled, so cleanup runs on its own short deadline.
+        using var cleanup = new CancellationTokenSource(_options.ShutdownTimeout, _time);
+        await _store.ReleaseAsync(message.Id, cleanup.Token);
+        await _queue.AbandonAsync(message, countsAsAttempt: false, cleanup.Token);
+        LogInterrupted(message.Id);
+        return ProcessingResult.Interrupted;
+    }
+
+    private async Task<ProcessingResult> FailAsync(QueueMessage message, Exception exception, CancellationToken cancellationToken)
+    {
+        await _store.ReleaseAsync(message.Id, cancellationToken);
+
+        if (message.DeliveryCount >= _options.MaxAttempts)
+        {
+            LogDeadLettered(exception, message.Id, message.DeliveryCount);
+            await _queue.DeadLetterAsync(message, $"Failed {message.DeliveryCount} times: {exception.Message}", cancellationToken);
+            return ProcessingResult.DeadLettered;
+        }
+
+        LogRetry(exception, message.Id, message.DeliveryCount);
+        await Task.Delay(_options.RetryDelay, _time, cancellationToken);
+        await _queue.AbandonAsync(message, countsAsAttempt: true, cancellationToken);
+        return ProcessingResult.Retried;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Message {MessageId} has unknown type {MessageType}; dead-lettering")]
+    private partial void LogUnknownType(string messageId, string messageType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Message {MessageId} was already handled; acknowledging the duplicate")]
+    private partial void LogDuplicate(string messageId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Message {MessageId} was interrupted by shutdown and returned to the queue")]
+    private partial void LogInterrupted(string messageId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Message {MessageId} failed {Attempts} times; dead-lettering")]
+    private partial void LogDeadLettered(Exception exception, string messageId, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Message {MessageId} failed on attempt {Attempt}; retrying")]
+    private partial void LogRetry(Exception exception, string messageId, int attempt);
+}

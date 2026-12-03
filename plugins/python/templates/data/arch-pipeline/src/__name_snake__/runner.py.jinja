@@ -1,0 +1,42 @@
+"""Pipeline runner: composes the stages and applies the data-quality gate."""
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from [[ name_snake ]].models import Reject
+from [[ name_snake ]].stages.aggregate import aggregate
+from [[ name_snake ]].stages.read import read_rows
+from [[ name_snake ]].stages.validate import validate
+from [[ name_snake ]].stages.write import write_report
+
+logger = logging.getLogger(__name__)
+
+
+class DataQualityError(Exception):
+    """Too many input rows were rejected; the report was still written for inspection."""
+
+
+@dataclass(frozen=True, slots=True)
+class RunSummary:
+    accepted: int
+    rejected: int
+    skus: int
+
+
+def run(source: Path, destination: Path, max_reject_ratio: float = 0.0) -> RunSummary:
+    """Read `source` (CSV), write the report to `destination`, enforce the quality gate."""
+    rejects: list[Reject] = []
+    sales = list(validate(read_rows(source), rejects))
+    totals = aggregate(sales)
+    write_report(destination, totals, rejects)
+    summary = RunSummary(accepted=len(sales), rejected=len(rejects), skus=len(totals))
+    logger.info(
+        "pipeline finished",
+        extra={"accepted": summary.accepted, "rejected": summary.rejected},
+    )
+    seen = summary.accepted + summary.rejected
+    if seen and summary.rejected / seen > max_reject_ratio:
+        msg = f"{summary.rejected} of {seen} rows rejected (allowed ratio {max_reject_ratio})"
+        raise DataQualityError(msg)
+    return summary

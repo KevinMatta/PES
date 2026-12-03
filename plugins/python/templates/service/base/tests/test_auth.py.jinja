@@ -1,0 +1,35 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from [[ name_snake ]].main import build_app
+from [[ name_snake ]].settings import Settings
+
+
+def test_protected_route_without_token_is_unauthorized(anonymous_client: TestClient) -> None:
+    response = anonymous_client.get("/items")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_wrong_token_is_unauthorized(anonymous_client: TestClient) -> None:
+    response = anonymous_client.get("/items", headers={"Authorization": "Bearer nope"})
+
+    assert response.status_code == 401
+
+
+def test_valid_token_is_accepted(client: TestClient) -> None:
+    assert client.get("/items").status_code == 200
+
+
+def test_without_configured_tokens_every_protected_request_is_rejected() -> None:
+    app = build_app(Settings())
+    with TestClient(app, headers={"Authorization": "Bearer anything"}) as client:
+        assert client.get("/items").status_code == 401
+        assert client.get("/health").status_code == 200
+
+
+def test_wildcard_cors_origin_is_refused() -> None:
+    with pytest.raises(ValueError, match="CORS"):
+        Settings(cors_origins=("*",))

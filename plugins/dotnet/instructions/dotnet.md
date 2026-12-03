@@ -1,0 +1,12 @@
+## .NET (ASP.NET Core, .NET 10)
+- Layout: `src/<Name>.Api` (host and composition root in `Program.cs`), `tests/<Name>.Api.Tests` (xUnit v3 integration and architecture tests). Slice or module code lives under `src/**/Features` or `src/<Name>.Modules.*`.
+- Setup: `dotnet restore`. Build: `dotnet build` (warnings are errors). Test: `dotnet test --no-build`. Format: `dotnet format`. Run: `dotnet run --project src/<Name>.Api`.
+- Versions: only in `Directory.Packages.props` (central package management); `packages.lock.json` is committed; SDK pinned in `global.json`.
+- Analyzers and formatting are configured in `Directory.Build.props`, `.editorconfig`, `CodeMetricsConfig.txt` (CA1502 limit 10). Fix the code; never suppress with `#pragma` or `NoWarn`.
+- Every endpoint needs authentication (fallback policy). `AllowAnonymous` is only for health and OpenAPI in `Program.cs`.
+- Validate request records with DataAnnotations; return problem details (RFC 9457); keep handlers thin, logic in handlers/services, no `DbContext`/`HttpContext` in endpoint mapping code.
+- Async end to end: pass `CancellationToken`; never `.Result`, `.Wait()`, `.GetAwaiter().GetResult()`. Log with `ILogger<T>` message templates, never `Console.*`.
+- Architecture rules live in `tests/**/Architecture/*Tests.cs` (ArchUnitNET); extend them when adding a slice or module instead of weakening them.
+- Do not add EF Core or any database without versioned migrations (DB-001) and an ADR.
+- Other stacks: `dotnet-worker` (Generic Host, `src/<Name>.Worker`: Abstractions/Pipeline/Handlers/Infrastructure/Hosting; handlers must be idempotent; probe `--healthcheck`) and `dotnet-cli` (`src/<Name>.Cli`: Core/Commands/Parsing; exit codes in `ExitCodes.cs`; only `Program.cs` uses `Console`).
+- Clean architecture (enterprise-application): Api -> Infrastructure -> Application -> Domain; wire adapters only in `ApplicationFeatures.cs`. Service architecture (microservices): keep `contracts/openapi.json` in sync with the API, start spans from `ServiceTelemetry.Source`, keep the Dockerfile pinned, non-root and with HEALTHCHECK.

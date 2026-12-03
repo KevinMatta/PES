@@ -1,0 +1,4 @@
+services:
+  a:
+    image: nginx:1.27
+    privileged: true

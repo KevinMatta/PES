@@ -1,0 +1,14 @@
+namespace [[ Name ]].Worker.Abstractions;
+
+/// <summary>
+/// Remembers which message ids were handled. A durable implementation must record the claim atomically with the
+/// handler's side effects (same transaction) or use a lease, otherwise a crash between the two loses or repeats work.
+/// </summary>
+public interface IIdempotencyStore
+{
+    /// <summary>Claims the message id. Returns false when it was already claimed (a duplicate delivery).</summary>
+    ValueTask<bool> TryClaimAsync(string messageId, CancellationToken cancellationToken);
+
+    /// <summary>Releases a claim after a failed attempt so the redelivery can run again.</summary>
+    ValueTask ReleaseAsync(string messageId, CancellationToken cancellationToken);
+}

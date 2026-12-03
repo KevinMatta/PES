@@ -1,0 +1,24 @@
+using [[ Name ]].Modules.Catalog.Application;
+using [[ Name ]].Modules.Catalog.Contracts;
+using [[ Name ]].Modules.Catalog.Domain;
+using [[ Name ]].Modules.Catalog.Endpoints;
+using [[ Name ]].Modules.Catalog.Infrastructure;
+
+namespace [[ Name ]].Modules.Catalog;
+
+/// <summary>Public entry point of the Catalog module: everything else in this assembly is internal.</summary>
+public static class CatalogModule
+{
+    public static IServiceCollection AddCatalogModule(this IServiceCollection services)
+    {
+        services.AddSingleton<IItemRepository, InMemoryItemRepository>();
+        services.AddSingleton<CatalogService>();
+        services.AddSingleton<ICatalogApi>(provider => provider.GetRequiredService<CatalogService>());
+        // Validation is generated per assembly, so each module registers it for its own request types.
+        services.AddValidation();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapCatalogModule(this IEndpointRouteBuilder endpoints)
+        => endpoints.MapItems();
+}

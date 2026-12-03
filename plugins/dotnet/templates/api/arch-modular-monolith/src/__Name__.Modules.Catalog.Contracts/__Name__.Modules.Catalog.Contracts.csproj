@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Public contract of the module: DTOs and interfaces only. No framework or implementation references. -->
+
+</Project>

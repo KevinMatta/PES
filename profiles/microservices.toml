@@ -1,0 +1,14 @@
+id = "microservices"
+name = "Microservices"
+description = "One independently deployable service: explicit contract, health, tracing and container image from day one"
+ecosystems = ["dotnet", "node-ts", "python", "rust"]
+architecture = "service"
+include_categories = ["*"]
+exclude_categories = ["frontend"]
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-API-004", "PES-API-007", "PES-API-008", "PES-TEST-005", "PES-DEP-005", "PES-SEC-009"]
+tags = ["api", "backend", "service"]
+testing = "unit + integration + consumer-driven contract tests; resilience checks for outbound calls"
+security = "strict: service-to-service auth, least privilege, image scanning"
+performance = "latency budget per endpoint; timeouts and cancellation on every outbound call"
+documentation = ["README", "ADR", "OpenAPI", "service ownership and SLO notes"]
+agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "security-audit", "performance-analysis"]

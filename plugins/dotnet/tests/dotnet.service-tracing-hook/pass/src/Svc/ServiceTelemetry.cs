@@ -1,0 +1,1 @@
+public static class ServiceTelemetry { public static readonly System.Diagnostics.ActivitySource Source = new("svc"); }

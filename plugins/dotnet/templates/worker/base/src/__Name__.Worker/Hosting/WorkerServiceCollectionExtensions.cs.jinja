@@ -1,0 +1,44 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Handlers;
+using [[ Name ]].Worker.Infrastructure;
+using [[ Name ]].Worker.Pipeline;
+
+namespace [[ Name ]].Worker.Hosting;
+
+/// <summary>Composition root: the only place that binds abstractions to adapters (ARCH-005).</summary>
+public static class WorkerServiceCollectionExtensions
+{
+    public static IServiceCollection AddWorker(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<WorkerOptions>().Bind(configuration.GetSection(WorkerOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<WorkerOptions>, WorkerOptionsValidator>();
+        services.AddOptions<HostOptions>().Configure<IOptions<WorkerOptions>>((host, worker) => host.ShutdownTimeout = worker.Value.ShutdownTimeout);
+        services.TryAddSingleton(TimeProvider.System);
+
+        // Adapters: swap these registrations for broker, database and API clients.
+        services.AddSingleton<InMemoryMessageBroker>();
+        services.AddSingleton<IMessageBroker>(provider => provider.GetRequiredService<InMemoryMessageBroker>());
+        services.AddSingleton<IMessagePublisher>(provider => provider.GetRequiredService<InMemoryMessageBroker>());
+        services.AddSingleton<IIdempotencyStore, InMemoryIdempotencyStore>();
+        services.AddSingleton<InMemoryItemLedger>();
+        services.AddSingleton<IItemLedger>(provider => provider.GetRequiredService<InMemoryItemLedger>());
+
+        // Handlers: register one IMessageHandler per message type.
+        services.AddSingleton<IMessageHandler, ProcessItemHandler>();
+        services.AddSingleton<MessagePipeline>();
+
+        services.AddSingleton<WorkerHealth>();
+        services.AddHostedService<QueueConsumerService>();
+        services.AddHostedService<DemoProducerService>();
+
+        services.AddHealthChecks().AddCheck<QueueConsumerHealthCheck>("queue-consumer");
+        services.AddSingleton<IHealthCheckPublisher, FileHealthPublisher>();
+        services.AddOptions<HealthCheckPublisherOptions>().Configure<IOptions<WorkerOptions>>((publisher, worker) =>
+        {
+            publisher.Delay = TimeSpan.FromSeconds(1);
+            publisher.Period = worker.Value.HealthPeriod;
+        });
+
+        return services;
+    }
+}

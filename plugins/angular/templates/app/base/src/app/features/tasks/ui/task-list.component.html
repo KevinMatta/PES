@@ -1,0 +1,15 @@
+@if (tasks().length === 0) {
+  <app-empty-state message="No tasks yet. Add the first one above." />
+} @else {
+  <ul class="tasks">
+    @for (task of tasks(); track task.id) {
+      <li [class.done]="task.done">
+        <label>
+          <input type="checkbox" [checked]="task.done" (change)="toggled.emit(task.id)" />
+          <span class="title">{{ task.title }}</span>
+        </label>
+        <span class="priority">{{ task.priority }}</span>
+      </li>
+    }
+  </ul>
+}

@@ -1,0 +1,2 @@
+[lints.clippy]
+excessive_nesting = "deny"

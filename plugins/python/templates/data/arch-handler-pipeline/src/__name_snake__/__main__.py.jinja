@@ -1,0 +1,41 @@
+"""Composition root: wires adapters, handlers, pipeline and worker, then runs until signalled."""
+
+import logging
+
+from [[ name_snake ]].adapters.memory import (
+    InMemoryIdempotencyStore,
+    InMemoryLedger,
+    InMemoryQueue,
+    ListDeadLetterSink,
+)
+from [[ name_snake ]].handlers.order_created import OrderCreatedHandler
+from [[ name_snake ]].health import Health
+from [[ name_snake ]].logging_config import configure_logging
+from [[ name_snake ]].pipeline import HandlerPipeline
+from [[ name_snake ]].worker import Worker, install_signal_handlers
+
+logger = logging.getLogger("[[ name_snake ]]")
+
+
+def build_worker() -> Worker:
+    """Wire the worker. Swap the in-memory adapters for real ones here."""
+    pipeline = HandlerPipeline(
+        handlers={"order.created": OrderCreatedHandler(InMemoryLedger())},
+        idempotency=InMemoryIdempotencyStore(),
+        dead_letters=ListDeadLetterSink(),
+    )
+    return Worker(InMemoryQueue(), pipeline, Health())
+
+
+def main() -> int:
+    configure_logging()
+    worker = build_worker()
+    install_signal_handlers(worker)
+    logger.info("worker started")
+    handled = worker.run()
+    logger.info("worker stopped", extra={"handled": handled})
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,14 @@
+id = "data-processing"
+name = "Data Processing"
+description = "Batch/stream pipeline: typed stages, reproducible runs, data-quality checks"
+ecosystems = ["python", "rust"]
+architecture = "pipeline"
+include_categories = ["*"]
+exclude_categories = ["frontend", "api"]
+include_standards = ["PES-TEST-008", "PES-PERF-005", "PES-OBS-004"]
+tags = ["data", "backend"]
+testing = "unit on pure transforms + golden-file tests on sample data + property tests for invariants"
+security = "baseline: no credentials in code, validated external input, dependency audit"
+performance = "memory and throughput measured on representative data before any optimization"
+documentation = ["README with data contracts", "ADR"]
+agent_context = ["backend-engineering", "testing", "performance-analysis", "code-review"]

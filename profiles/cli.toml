@@ -1,0 +1,14 @@
+id = "cli"
+name = "CLI"
+description = "Command-line tool: single binary, argument parsing, exit codes, no web concerns"
+ecosystems = ["rust", "dotnet", "node-ts", "python"]
+architecture = "layered-commands"
+include_categories = ["*"]
+exclude_categories = ["frontend", "database", "api"]
+exclude_standards = ["PES-OBS-001"]
+tags = ["cli"]
+testing = "unit + CLI integration tests that run the binary and assert output and exit code"
+security = "baseline: no secrets in source, validated input, dependency audit"
+performance = "startup time and memory measured when they matter; no speculative optimization"
+documentation = ["README with usage", "ADR"]
+agent_context = ["code-review", "testing", "refactoring", "documentation"]

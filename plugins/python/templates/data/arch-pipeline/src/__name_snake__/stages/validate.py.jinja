@@ -1,0 +1,58 @@
+"""Validation stage: turn raw rows into `Sale` records; keep every bad row as a `Reject`."""
+
+from collections.abc import Iterable, Iterator
+from decimal import Decimal, InvalidOperation
+
+from [[ name_snake ]].models import RawRow, Reject, Sale
+
+CENTS = Decimal(100)
+
+
+class RowError(ValueError):
+    """A row violates the data contract; the message becomes the reject reason."""
+
+
+def _sku(row: RawRow) -> str:
+    sku = row.get("sku", "").strip()
+    if not sku:
+        raise RowError("missing sku")
+    return sku
+
+
+def _quantity(row: RawRow) -> int:
+    try:
+        quantity = int(row.get("quantity", ""))
+    except ValueError as exc:
+        raise RowError("quantity is not an integer") from exc
+    if quantity <= 0:
+        raise RowError("quantity must be positive")
+    return quantity
+
+
+def _price_cents(row: RawRow) -> int:
+    try:
+        price = Decimal(row.get("unit_price", ""))
+    except InvalidOperation as exc:
+        raise RowError("unit_price is not a number") from exc
+    cents = price * CENTS
+    if not price.is_finite() or cents < 0 or cents != cents.to_integral_value():
+        raise RowError("unit_price must be a non-negative amount with at most 2 decimals")
+    return int(cents)
+
+
+def parse_row(line: int, row: RawRow) -> Sale | Reject:
+    """Pure function: one raw row in, a valid `Sale` or a `Reject` out. Never raises."""
+    try:
+        return Sale(_sku(row), _quantity(row), _price_cents(row))
+    except RowError as exc:
+        return Reject(line, str(exc))
+
+
+def validate(rows: Iterable[tuple[int, RawRow]], rejects: list[Reject]) -> Iterator[Sale]:
+    """Yield valid sales; append every invalid row to `rejects`."""
+    for line, row in rows:
+        parsed = parse_row(line, row)
+        if isinstance(parsed, Reject):
+            rejects.append(parsed)
+        else:
+            yield parsed

@@ -1,0 +1,47 @@
+//! Runs the real binary and asserts stdout, stderr and the exit code.
+
+use std::io;
+use std::process::{Command, Output};
+
+fn run(args: &[&str]) -> io::Result<Output> {
+    Command::new(env!("CARGO_BIN_EXE_[[ name_kebab ]]")).args(args).output()
+}
+
+#[test]
+fn greet_prints_the_greeting_and_exits_zero() -> io::Result<()> {
+    let output = run(&["greet", "--name", "Ada"])?;
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "Hello, Ada!\n");
+    Ok(())
+}
+
+#[test]
+fn sum_prints_the_total() -> io::Result<()> {
+    let output = run(&["sum", "1", "2", "-3", "10"])?;
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "10\n");
+    Ok(())
+}
+
+#[test]
+fn invalid_input_exits_with_65_and_writes_to_stderr() -> io::Result<()> {
+    let output = run(&["greet", "--name", " "])?;
+    assert_eq!(output.status.code(), Some(65));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("name must not be blank"));
+    Ok(())
+}
+
+#[test]
+fn overflow_exits_with_70() -> io::Result<()> {
+    let output = run(&["sum", "9223372036854775807", "1"])?;
+    assert_eq!(output.status.code(), Some(70));
+    Ok(())
+}
+
+#[test]
+fn unknown_arguments_are_a_usage_error() -> io::Result<()> {
+    let output = run(&["sum"])?;
+    assert_eq!(output.status.code(), Some(2));
+    Ok(())
+}

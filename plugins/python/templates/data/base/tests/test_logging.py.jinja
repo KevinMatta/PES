@@ -1,0 +1,15 @@
+import json
+import logging
+
+from [[ name_snake ]].logging_config import JsonFormatter
+
+
+def test_formatter_emits_one_json_object_with_extra_fields() -> None:
+    record = logging.LogRecord("job", logging.INFO, __file__, 1, "done %s", ("ok",), None)
+    record.rows = 3
+
+    payload = json.loads(JsonFormatter().format(record))
+
+    assert payload["message"] == "done ok"
+    assert payload["level"] == "INFO"
+    assert payload["rows"] == 3

@@ -1,0 +1,14 @@
+id = "modular-monolith"
+name = "Modular Monolith"
+description = "One deployable, strict module boundaries enforced by architecture tests"
+ecosystems = ["dotnet"]
+architecture = "modular-monolith"
+include_categories = ["*"]
+exclude_categories = ["frontend"]
+include_standards = ["PES-OBS-003", "PES-DB-001", "PES-TEST-009"]
+tags = ["api", "backend", "database"]
+testing = "unit + module integration + architecture tests (module isolation) + contract tests between modules"
+security = "baseline + least privilege per module data access"
+performance = "async end-to-end; budgets per module; query review for N+1"
+documentation = ["README", "ADR", "OpenAPI", "C4 context/container"]
+agent_context = ["architecture-design", "code-review", "testing", "backend-engineering", "database-engineering", "security-audit", "refactoring"]

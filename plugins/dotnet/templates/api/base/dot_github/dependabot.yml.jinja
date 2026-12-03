@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: "[% if multi %]/[[ part_dir ]][% else %]/[% endif %]"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      microsoft:
+        patterns:
+          - "Microsoft.*"
+          - "System.*"
+[%- if architecture == "service" %]
+  - package-ecosystem: docker
+    directory: "[% if multi %]/[[ part_dir ]][% else %]/[% endif %]"
+    schedule:
+      interval: weekly
+[%- endif %]

@@ -1,0 +1,26 @@
+namespace [[ Name ]].Domain.Items;
+
+/// <summary>Aggregate of the sample feature. Invariants are enforced here, not in the API layer.</summary>
+public sealed class Item
+{
+    private Item(Guid id, string name, int quantity)
+    {
+        Id = id;
+        Name = name;
+        Quantity = quantity;
+    }
+
+    public Guid Id { get; }
+
+    public string Name { get; }
+
+    public int Quantity { get; }
+
+    public static Item Create(string name, int quantity)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(quantity, 1);
+
+        return new Item(Guid.NewGuid(), name.Trim(), quantity);
+    }
+}

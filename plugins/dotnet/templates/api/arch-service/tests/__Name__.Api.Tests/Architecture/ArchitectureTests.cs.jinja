@@ -1,0 +1,62 @@
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
+using ArchModel = ArchUnitNET.Domain.Architecture;
+
+namespace [[ Name ]].Api.Tests.Architecture;
+
+/// <summary>Dependency rules inside the single deployable service (ARCH-001, ARCH-006): Endpoints and Infrastructure both depend on Domain, never on each other.</summary>
+public sealed class ArchitectureTests
+{
+    private const string Domain = @"^[[ Name ]]\.Api\.Domain(\..*)?$";
+    private const string Endpoints = @"^[[ Name ]]\.Api\.Endpoints(\..*)?$";
+    private const string Infrastructure = @"^[[ Name ]]\.Api\.Infrastructure(\..*)?$";
+    private const string WebFramework = @"^Microsoft\.AspNetCore(\..*)?$";
+
+    private static readonly ArchModel Service = new ArchLoader().LoadAssemblies(typeof(Program).Assembly).Build();
+
+    [Fact]
+    public void Domain_depends_on_nothing_else_in_the_service_or_the_web_framework()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Domain)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching($"{Endpoints}|{Infrastructure}|{WebFramework}");
+
+        ArchRuleAssert.Holds(rule, Service);
+    }
+
+    [Fact]
+    public void Endpoints_use_ports_not_infrastructure_adapters()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Endpoints)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(Infrastructure);
+
+        ArchRuleAssert.Holds(rule, Service);
+    }
+
+    [Fact]
+    public void Infrastructure_does_not_depend_on_Endpoints()
+    {
+        IArchRule rule = Types().That().ResideInNamespaceMatching(Infrastructure)
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(Endpoints);
+
+        ArchRuleAssert.Holds(rule, Service);
+    }
+
+    [Fact]
+    public void Service_areas_are_free_of_dependency_cycles()
+    {
+        IArchRule rule = Slices().Matching("[[ Name ]].Api.(*)").Should().BeFreeOfCycles();
+
+        ArchRuleAssert.Holds(rule, Service);
+    }
+
+    [Fact]
+    public void Every_area_is_discovered()
+    {
+        foreach (var area in new[] { "Domain", "Endpoints", "Infrastructure", "Telemetry" })
+        {
+            Assert.Contains(Service.Types, type => type.Namespace.FullName.StartsWith($"[[ Name ]].Api.{area}", StringComparison.Ordinal));
+        }
+    }
+}

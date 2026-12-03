@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+*.log
+launchSettings.local.json
+appsettings.*.local.json
+.env
+# packages.lock.json files are committed (reproducible restore); do not ignore them.

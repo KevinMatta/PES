@@ -1,0 +1,24 @@
+using [[ Name ]].Cli.Core;
+
+namespace [[ Name ]].Cli.Commands;
+
+public sealed record GreetRequest(string Name, bool Shout);
+
+/// <summary>Command layer: turns a validated request into output and an exit code. Independent of the argument parser.</summary>
+public static class GreetCommand
+{
+    public static int Execute(GreetRequest request, CommandContext context)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            context.Error.WriteLine("greet: the name must not be blank.");
+            return ExitCodes.Usage;
+        }
+
+        context.Out.WriteLine(Greeter.Greet(request.Name, request.Shout));
+        return ExitCodes.Success;
+    }
+}

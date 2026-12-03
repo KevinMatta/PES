@@ -1,0 +1,26 @@
+# Build output
+/dist
+/coverage
+*.tsbuildinfo
+
+# Dependencies
+/node_modules
+npm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# System files
+.DS_Store
+Thumbs.db
+
+# SvelteKit
+/.svelte-kit
+/build

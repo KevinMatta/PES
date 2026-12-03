@@ -1,0 +1,19 @@
+import json
+import logging
+
+from [[ name_snake ]].logging_config import JsonFormatter, request_id_var
+
+
+def test_formatter_emits_one_json_object_with_extra_fields_and_request_id() -> None:
+    record = logging.LogRecord("svc", logging.INFO, __file__, 1, "hello %s", ("world",), None)
+    record.order_id = 42
+    token = request_id_var.set("req-1")
+    try:
+        payload = json.loads(JsonFormatter().format(record))
+    finally:
+        request_id_var.reset(token)
+
+    assert payload["message"] == "hello world"
+    assert payload["level"] == "INFO"
+    assert payload["order_id"] == 42
+    assert payload["request_id"] == "req-1"

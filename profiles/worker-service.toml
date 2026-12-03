@@ -1,0 +1,14 @@
+id = "worker-service"
+name = "Worker Service"
+description = "Background processor: queue/schedule driven, idempotent handlers, graceful shutdown, health reporting"
+ecosystems = ["dotnet", "rust", "node-ts", "python"]
+architecture = "handler-pipeline"
+include_categories = ["*"]
+exclude_categories = ["frontend", "api"]
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-OBS-005", "PES-PERF-011"]
+tags = ["worker", "backend"]
+testing = "unit on handlers + integration with the real queue/store abstraction; idempotency and retry tests"
+security = "baseline: least privilege for queue/store credentials, secret scanning"
+performance = "throughput and backlog measured; cancellation honoured on shutdown"
+documentation = ["README", "ADR", "runbook: retries, dead letters, scaling"]
+agent_context = ["backend-engineering", "code-review", "testing", "performance-analysis"]

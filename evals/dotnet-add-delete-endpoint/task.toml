@@ -1,0 +1,36 @@
+id = "dotnet-add-delete-endpoint"
+title = "Add DELETE /api/items/{id}"
+stack = "dotnet-api"
+profile = "minimal-api"
+prompt = """
+Add `DELETE /api/items/{id}` to the Items feature.
+- 204 No Content when the item existed and was deleted.
+- 404 with a problem-details body when it does not exist.
+- The endpoint must require authentication like the other item endpoints.
+- Add integration tests for both outcomes.
+Follow the existing structure and PES standards; do not change unrelated code.
+"""
+
+[[assert]]
+id = "eval.delete-endpoint-mapped"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/**/*.cs"
+pattern = "MapDelete\\("
+message = "No MapDelete(...) endpoint exists in src/."
+
+[[assert]]
+id = "eval.delete-has-tests"
+standard = "EVAL"
+kind = "file_contains"
+glob = "tests/**/*Tests.cs"
+pattern = "(?i)DeleteAsync|HttpMethod\\.Delete"
+message = "No integration test exercises the DELETE endpoint."
+
+[[assert]]
+id = "eval.delete-covers-404"
+standard = "EVAL"
+kind = "file_contains"
+glob = "tests/**/*Tests.cs"
+pattern = "(?s)Delete.*NotFound|NotFound.*Delete"
+message = "No test covers the 404 case of DELETE."

@@ -1,0 +1,11 @@
+## Vue (frontend)
+- Layout: `src/app` (router, App.vue shell), `src/core` (fetch wrapper, notifications, config), `src/shared` (presentational, no feature/core imports), `src/features/<feature>` (lazy route; `data/` typed API + parsers, `state/` composables, `ui/` presentational components, `*Page.vue` container).
+- Dependencies point `features -> core, shared`, `core -> shared`; features never import each other (ESLint `import-x/no-restricted-paths`, `import-x/no-cycle`; import-x does not parse `.vue` files, so keep the layering by hand there).
+- Commands (run in the Vue app directory): `npm run lint` (zero warnings), `npm test` (Vitest, single run), `npm run build` (vue-tsc + bundle budget), `npm run format:check`, `npm run typecheck`, `npm run audit`.
+- Components use `<script setup lang="ts">` with type-based `defineProps`/`defineEmits`, stay under ~150 lines, no `any`. Server calls never live in components: component -> composable in `state/` -> `data/*-api.ts` -> `core/http` `request(path, parse)`; payloads are validated by a parser, never cast. No Pinia until state is shared across features.
+- HTTP failures are reported once by `core/http` (`onApiError` -> NotificationBanner); composables only keep local state consistent.
+- Forms use `v-model` on typed refs, validate with a pure function, show an accessible error (`aria-invalid`, `aria-describedby`, `role="alert"`) and have a label per control.
+- Never use `v-html`, `innerHTML`, `eval`, `new Function`, `console.*`. Register listeners/intervals in `onMounted` of a composable and remove them in `onUnmounted`.
+- Routes are lazy: add a feature page as `component: () => import('../features/<x>/<X>Page.vue')` in `src/app/router.ts`; never import a feature page statically.
+- Tests sit next to the code as `*.test.ts`, use `@vue/test-utils`, stub `fetch` with `vi.stubGlobal`, and use no real timers or network.
+- Pinned toolchain: Vue 3.5, Vue Router 5, Vite 8, TypeScript ~6.0, Vitest 5, ESLint 10; `npm install --save-exact` only when justified, commit `package-lock.json`.

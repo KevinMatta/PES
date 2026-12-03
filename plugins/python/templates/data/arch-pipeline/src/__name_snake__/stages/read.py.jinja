@@ -1,0 +1,16 @@
+"""Source stage: stream CSV rows with their line numbers."""
+
+import csv
+from collections.abc import Iterator
+from pathlib import Path
+
+from [[ name_snake ]].models import RawRow
+
+
+def read_rows(path: Path) -> Iterator[tuple[int, RawRow]]:
+    """Yield `(line_number, row)` lazily; the file is never loaded into memory at once."""
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            clean = {key: (value or "") for key, value in row.items() if key is not None}
+            yield reader.line_num, clean

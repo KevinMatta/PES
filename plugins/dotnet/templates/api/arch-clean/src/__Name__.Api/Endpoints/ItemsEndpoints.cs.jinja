@@ -1,0 +1,46 @@
+using System.ComponentModel.DataAnnotations;
+using [[ Name ]].Application.Items;
+using [[ Name ]].Domain.Items;
+
+namespace [[ Name ]].Api.Endpoints;
+
+/// <summary>Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.</summary>
+public sealed record CreateItemRequest(
+    [property: Required, StringLength(100, MinimumLength = 1)] string Name,
+    [property: Range(1, 1000)] int Quantity);
+
+/// <summary>Response DTO: domain objects never cross the HTTP boundary (API-001).</summary>
+public sealed record ItemResponse(Guid Id, string Name, int Quantity)
+{
+    internal static ItemResponse From(Item item) => new(item.Id, item.Name, item.Quantity);
+}
+
+internal static class ItemsEndpoints
+{
+    public static IEndpointRouteBuilder MapItems(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/items").WithTags("Items");
+        group.MapGet("/", ListAsync);
+        group.MapGet("/{id:guid}", GetAsync);
+        group.MapPost("/", CreateAsync);
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListAsync(ItemService items, CancellationToken cancellationToken)
+    {
+        var all = await items.ListAsync(cancellationToken);
+        return TypedResults.Ok(all.Select(ItemResponse.From));
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, ItemService items, CancellationToken cancellationToken)
+    {
+        var item = await items.FindAsync(id, cancellationToken);
+        return item is null ? TypedResults.NotFound() : TypedResults.Ok(ItemResponse.From(item));
+    }
+
+    private static async Task<IResult> CreateAsync(CreateItemRequest request, ItemService items, CancellationToken cancellationToken)
+    {
+        var item = await items.CreateAsync(request.Name, request.Quantity, cancellationToken);
+        return TypedResults.Created($"/api/items/{item.Id}", ItemResponse.From(item));
+    }
+}

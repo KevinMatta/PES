@@ -1,0 +1,374 @@
+# Checks for the rust plugin. Paths and globs are relative to the part directory (where Cargo.toml lives).
+# Production code lives in src/, all tests in tests/ (no inline test modules), so src/ rules need no test exclusions.
+
+# ---------------------------------------------------------------- quality
+[[check]]
+id = "rust.warnings-as-errors"
+standard = "PES-QUAL-001"
+phase = "fast"
+message = ".cargo/config.toml does not make rustc warnings fail every build."
+fix = 'Create .cargo/config.toml with [build] rustflags = ["-D", "warnings"]. Fix warnings in code; do not add #[allow(...)] to hide them.'
+kind = "file_contains"
+glob = ".cargo/config.toml"
+pattern = '(?s)rustflags\s*=\s*\[[^\]]*("-D"\s*,\s*"warnings"|"-Dwarnings")'
+
+[[check]]
+id = "rust.clippy-clean"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "`cargo clippy --all-targets -- -D warnings` fails: there are compiler or clippy diagnostics."
+fix = "Run `cargo clippy --all-targets -- -D warnings` and fix each diagnostic in code (do not silence it with #[allow(...)])."
+kind = "command"
+tool = "cargo"
+run = ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]
+timeout_secs = 900
+
+[[check]]
+id = "rust.forbid-unsafe"
+standard = "PES-QUAL-002"
+phase = "fast"
+message = "Cargo.toml does not forbid unsafe code."
+fix = 'In Cargo.toml add [lints.rust] unsafe_code = "forbid".'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^unsafe_code\s*=\s*"forbid"'
+
+[[check]]
+id = "rust.forbid-unsafe-attr"
+standard = "PES-QUAL-002"
+phase = "fast"
+message = "A crate root (src/lib.rs, src/main.rs) is missing #![forbid(unsafe_code)]."
+fix = "Add `#![forbid(unsafe_code)]` as the first line of src/lib.rs and src/main.rs."
+kind = "file_contains"
+glob = "src/{lib,main}.rs"
+pattern = '#!\[forbid\(unsafe_code\)\]'
+
+[[check]]
+id = "rust.rustfmt-config"
+standard = "PES-QUAL-003"
+phase = "fast"
+message = "No rustfmt configuration at the part root."
+fix = 'Create rustfmt.toml with `edition = "2024"` and `max_width = 100`, then run `cargo fmt`.'
+kind = "file_exists"
+paths = ["rustfmt.toml", ".rustfmt.toml"]
+
+[[check]]
+id = "rust.fmt-clean"
+standard = "PES-QUAL-003"
+phase = "full"
+message = "`cargo fmt --check` reports formatting differences."
+fix = "Run `cargo fmt` in the part directory and commit the result."
+kind = "command"
+tool = "cargo"
+run = ["cargo", "fmt", "--check"]
+timeout_secs = 300
+
+[[check]]
+id = "rust.shared-lint-config"
+standard = "PES-QUAL-004"
+phase = "fast"
+message = "Clippy lints are not configured in Cargo.toml ([lints.clippy])."
+fix = "Add a [lints.clippy] table to Cargo.toml (and [lints.rust]); keep thresholds in clippy.toml. Do not scatter #![deny(...)] attributes across files."
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^\[lints\.clippy\]'
+
+[[check]]
+id = "rust.lints-no-unwrap-expect"
+standard = "PES-QUAL-004"
+phase = "fast"
+message = "unwrap() and expect() are not denied by clippy lints in Cargo.toml."
+fix = 'In [lints.clippy] set unwrap_used = "deny" then expect_used = "deny" (in that order). Tests may use them: clippy.toml sets allow-unwrap-in-tests and allow-expect-in-tests.'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?s)unwrap_used\s*=\s*"(deny|forbid)".*expect_used\s*=\s*"(deny|forbid)"'
+
+[[check]]
+id = "rust.lints-no-todo-dbg"
+standard = "PES-QUAL-004"
+phase = "fast"
+message = "todo!() and dbg!() are not denied by clippy lints in Cargo.toml."
+fix = 'In [lints.clippy] set todo = "deny" then dbg_macro = "deny" (in that order).'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?s)todo\s*=\s*"(deny|forbid)".*dbg_macro\s*=\s*"(deny|forbid)"'
+
+[[check]]
+id = "rust.rust-version"
+standard = "PES-QUAL-005"
+phase = "fast"
+message = "Cargo.toml does not declare the minimum supported Rust version."
+fix = 'In [package] set rust-version = "1.88" (the oldest toolchain you build and test with).'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^rust-version\s*=\s*"\d+\.\d+'
+
+[[check]]
+id = "rust.lockfile-present"
+standard = "PES-QUAL-005"
+phase = "full"
+message = "Cargo.lock is missing, so dependency resolution is not reproducible."
+fix = "Run `cargo fetch` (or `cargo build`) and commit Cargo.lock; do not list it in .gitignore. CI builds with --locked."
+kind = "file_contains"
+glob = "Cargo.lock"
+pattern = '(?m)^version\s*=\s*\d+'
+
+# ---------------------------------------------------------------- clean code and complexity
+[[check]]
+id = "rust.file-size"
+standard = "PES-CLEAN-003"
+phase = "fast"
+message = "A Rust source file exceeds 400 lines."
+fix = "Split the file by responsibility into modules (one type or one cohesive set of functions per file) until each file is at most 400 lines."
+kind = "max_lines"
+glob = "src/**/*.rs"
+max = 400
+exclude = ["**/target/**"]
+
+[[check]]
+id = "rust.no-unwrap"
+standard = "PES-CLEAN-005"
+phase = "fast"
+message = "unwrap() or expect() in production code panics instead of handling the error."
+fix = "Return a typed error (thiserror enum) and propagate it with `?`, or handle the None/Err case explicitly. Panicking helpers are only for tests/."
+kind = "forbid_pattern"
+glob = "src/**/*.rs"
+pattern = '\.unwrap\s*\(\s*\)|\.expect\s*\('
+exclude = ["**/target/**"]
+
+[[check]]
+id = "rust.no-swallowed-errors"
+standard = "PES-CLEAN-005"
+phase = "fast"
+message = "An error is discarded silently (`Err(_) => {}`, `.ok();` or `let _ =`)."
+fix = "Handle the error: propagate it with `?`, log it with tracing::warn!/error! and recover, or map it into a typed error. If ignoring is correct, restructure so there is nothing to ignore."
+kind = "forbid_pattern"
+glob = "src/**/*.rs"
+pattern = 'Err\(_\)\s*=>\s*(\{\s*\}|\(\))|^\s*[^=\n/]*\.ok\(\)\s*;|\blet\s+_\s*='
+exclude = ["**/target/**"]
+
+[[check]]
+id = "rust.complexity-threshold"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "clippy.toml does not set the cognitive complexity threshold."
+fix = "In clippy.toml set `cognitive-complexity-threshold = 10`."
+kind = "file_contains"
+glob = "clippy.toml"
+pattern = '(?m)^cognitive-complexity-threshold\s*=\s*\d+'
+
+[[check]]
+id = "rust.complexity-enabled"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "The clippy lint cognitive_complexity is not enabled in Cargo.toml."
+fix = 'In [lints.clippy] set cognitive_complexity = "deny" (it is a nursery lint, so it is off unless named).'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^cognitive_complexity\s*=\s*"(warn|deny|forbid)"'
+
+[[check]]
+id = "rust.nesting-threshold"
+standard = "PES-CPLX-002"
+phase = "fast"
+message = "clippy.toml does not set the nesting depth threshold."
+fix = "In clippy.toml set `excessive-nesting-threshold = 4`."
+kind = "file_contains"
+glob = "clippy.toml"
+pattern = '(?m)^excessive-nesting-threshold\s*=\s*\d+'
+
+[[check]]
+id = "rust.nesting-enabled"
+standard = "PES-CPLX-002"
+phase = "fast"
+message = "The clippy lint excessive_nesting is not enabled in Cargo.toml."
+fix = 'In [lints.clippy] set excessive_nesting = "deny" (it is a nursery lint, so it is off unless named).'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^excessive_nesting\s*=\s*"(warn|deny|forbid)"'
+
+[[check]]
+id = "rust.parameter-threshold"
+standard = "PES-CPLX-003"
+phase = "fast"
+message = "clippy.toml does not set the function parameter threshold."
+fix = "In clippy.toml set `too-many-arguments-threshold = 5`."
+kind = "file_contains"
+glob = "clippy.toml"
+pattern = '(?m)^too-many-arguments-threshold\s*=\s*\d+'
+
+[[check]]
+id = "rust.parameter-enabled"
+standard = "PES-CPLX-003"
+phase = "fast"
+message = "The clippy lint too_many_arguments is not denied in Cargo.toml."
+fix = 'In [lints.clippy] set too_many_arguments = "deny". Group related parameters into a struct.'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^too_many_arguments\s*=\s*"(deny|forbid)"'
+
+[[check]]
+id = "rust.function-length"
+standard = "PES-CPLX-004"
+severity = "warning"
+phase = "fast"
+message = "The clippy lint too_many_lines is not enabled in Cargo.toml."
+fix = 'In [lints.clippy] set too_many_lines = "deny" and in clippy.toml `too-many-lines-threshold = 60`.'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?m)^too_many_lines\s*=\s*"(warn|deny|forbid)"'
+
+# ---------------------------------------------------------------- architecture
+[[check]]
+id = "rust.architecture-tests"
+standard = "PES-ARCH-001"
+phase = "fast"
+message = "Layer dependency rules are not enforced by a test (tests/architecture.rs has no `<layer>_must_not_depend_on_<x>` test)."
+fix = "Add tests/architecture.rs with one #[test] per rule, named `<layer>_must_not_depend_on_<x>`, that scans the layer's source files and asserts the forbidden paths do not appear. Extend it when you add a layer or module."
+kind = "file_contains"
+glob = "tests/architecture.rs"
+pattern = 'fn\s+\w+_must_not_depend_on_\w+'
+
+[[check]]
+id = "rust.no-business-logic-in-handlers"
+standard = "PES-ARCH-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "HTTP handler code touches storage, shared mutable state or outbound clients directly."
+fix = "Move the logic into src/domain.rs (or a repository/service behind a trait) and call it from the handler; handlers only extract, validate, call and map the result."
+kind = "forbid_pattern"
+glob = "src/http/**/*.rs"
+pattern = '\b(std::fs|tokio::fs|Mutex|RwLock|HashMap|sqlx|diesel|reqwest)\b'
+exclude = ["**/target/**"]
+
+# ---------------------------------------------------------------- testing
+[[check]]
+id = "rust.tests-exist"
+standard = "PES-TEST-001"
+phase = "fast"
+message = "A file under tests/ contains no #[test] or #[tokio::test] function, or there is no tests/ directory."
+fix = "Add integration tests under tests/ that call the public API (or run the binary) and assert behavior. Shared helpers belong in a test file that also contains tests."
+kind = "file_contains"
+glob = "tests/**/*.rs"
+pattern = '#\[(tokio::)?test\]'
+
+[[check]]
+id = "rust.tests-pass"
+standard = "PES-TEST-001"
+phase = "full"
+message = "`cargo test` fails."
+fix = "Run `cargo test` and fix the failing tests or the code they exercise; do not delete or #[ignore] tests to get green."
+kind = "command"
+tool = "cargo"
+run = ["cargo", "test"]
+timeout_secs = 1200
+
+[[check]]
+id = "rust.no-tautological-asserts"
+standard = "PES-TEST-002"
+phase = "fast"
+message = "A test asserts a constant or has an empty body, so it cannot fail."
+fix = "Assert an observable result of the code under test (return value, state change, HTTP status and body, exit code). Delete tests that cannot fail."
+kind = "forbid_pattern"
+glob = "tests/**/*.rs"
+pattern = 'assert!\(\s*(true|1\s*==\s*1)\s*[,)]|assert_eq!\(\s*(true|1)\s*,\s*(true|1)\s*[,)]|#\[(tokio::)?test\]\s*(async\s+)?fn\s+\w+\(\)\s*\{\s*\}'
+
+[[check]]
+id = "rust.no-sleeps-in-tests"
+standard = "PES-TEST-007"
+phase = "fast"
+message = "A test sleeps, which makes it slow and flaky."
+fix = "Await the real condition (a channel, a Notify, a closed queue, a cancelled token) or use tokio::time::pause() and advance(); tokio::time::timeout is fine as a guard."
+kind = "forbid_pattern"
+glob = "tests/**/*.rs"
+pattern = '\b(thread::sleep|time::sleep|sleep)\s*\('
+
+# ---------------------------------------------------------------- observability and api (service)
+[[check]]
+id = "rust.no-print-macros"
+standard = "PES-OBS-001"
+phase = "fast"
+message = "println!/eprintln!/print!/eprint!/dbg! used for diagnostics instead of structured logging."
+fix = "Log with tracing (tracing::info!(order_id = %id, \"order placed\")). The CLI stack may print only inside src/output.rs; other binaries write results with std::io::Write on a locked handle in main."
+kind = "forbid_pattern"
+glob = "src/**/*.rs"
+pattern = '\b(println|eprintln|print|eprint|dbg)!\s*[(\[{]'
+exclude = ["src/output.rs", "**/target/**"]
+
+[[check]]
+id = "rust.lints-no-print"
+standard = "PES-OBS-001"
+phase = "fast"
+message = "print_stdout and print_stderr are not denied by clippy lints in Cargo.toml."
+fix = 'In [lints.clippy] set print_stdout = "deny" then print_stderr = "deny" (in that order). The CLI output module opts out with #![allow(clippy::print_stdout, clippy::print_stderr)].'
+kind = "file_contains"
+glob = "Cargo.toml"
+pattern = '(?s)print_stdout\s*=\s*"(deny|forbid)".*print_stderr\s*=\s*"(deny|forbid)"'
+
+[[check]]
+id = "rust.health-endpoint"
+standard = "PES-OBS-002"
+severity = "warning"
+phase = "fast"
+profiles = ["microservices"]
+message = "No /health route is registered in the router."
+fix = 'Register a health route in src/http/mod.rs: .route("/health", get(health::health)).'
+kind = "file_contains"
+glob = "src/http/mod.rs"
+pattern = '"/health"'
+
+[[check]]
+id = "rust.problem-details"
+standard = "PES-API-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "Errors are not returned as RFC 9457 problem details (application/problem+json)."
+fix = "Keep src/problem.rs: every ApiError variant maps to a Problem document with media type application/problem+json; handlers return Result<_, ApiError>."
+kind = "file_contains"
+glob = "src/problem.rs"
+pattern = 'application/problem\+json'
+
+# ---------------------------------------------------------------- security
+[[check]]
+id = "rust.input-validation"
+standard = "PES-SEC-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "There is no input validation module for request data."
+fix = "Keep src/validation.rs with `pub fn validate(...)` functions that turn raw request values into domain values or a list of field errors, and call them from every handler before using the data."
+kind = "file_contains"
+glob = "src/validation.rs"
+pattern = 'pub fn validate'
+
+[[check]]
+id = "rust.cargo-audit"
+standard = "PES-SEC-011"
+phase = "full"
+message = "`cargo audit` reports vulnerable dependencies in Cargo.lock (RustSec advisories)."
+fix = "Run `cargo audit`, then upgrade the affected crate (`cargo update -p <crate>` or raise its version in Cargo.toml). Do not ignore an advisory without a recorded reason and expiry."
+kind = "command"
+tool = "cargo-audit"
+run = ["cargo-audit", "audit"]
+timeout_secs = 600
+
+# ---------------------------------------------------------------- dependencies
+[[check]]
+id = "rust.no-wildcard-versions"
+standard = "PES-DEP-001"
+severity = "warning"
+phase = "fast"
+message = "A dependency uses a wildcard version (\"*\")."
+fix = 'Pin each dependency to a concrete version requirement such as "1.2.3" (caret semantics) and commit Cargo.lock.'
+kind = "forbid_pattern"
+glob = "Cargo.toml"
+pattern = '=\s*"\*"|version\s*=\s*"\*"'
+
+[[check]]
+id = "rust.dependabot"
+standard = "PES-DEP-004"
+severity = "warning"
+phase = "fast"
+message = "No automated dependency update configuration."
+fix = "Add .github/dependabot.yml with a `cargo` ecosystem entry (weekly) for this directory."
+kind = "file_exists"
+paths = [".github/dependabot.yml", ".github/dependabot.yaml"]

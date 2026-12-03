@@ -1,0 +1,15 @@
+"""Transform stage: totals per SKU, sorted so the output is deterministic."""
+
+from collections import defaultdict
+from collections.abc import Iterable
+
+from [[ name_snake ]].models import Sale, SkuTotal
+
+
+def aggregate(sales: Iterable[Sale]) -> list[SkuTotal]:
+    quantity: dict[str, int] = defaultdict(int)
+    revenue: dict[str, int] = defaultdict(int)
+    for sale in sales:
+        quantity[sale.sku] += sale.quantity
+        revenue[sale.sku] += sale.quantity * sale.unit_price_cents
+    return [SkuTotal(sku, quantity[sku], revenue[sku]) for sku in sorted(quantity)]

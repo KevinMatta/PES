@@ -1,0 +1,2 @@
+app.UseHsts();
+app.UseHttpsRedirection();

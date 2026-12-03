@@ -1,0 +1,24 @@
+"""Handler for `order.created`: validates the payload and records the order total."""
+
+from [[ name_snake ]].errors import PermanentError
+from [[ name_snake ]].messages import Message
+from [[ name_snake ]].ports import Ledger
+
+
+class OrderCreatedHandler:
+    def __init__(self, ledger: Ledger) -> None:
+        self._ledger = ledger
+
+    def handle(self, message: Message) -> None:
+        order_id = message.payload.get("order_id", "").strip()
+        if not order_id:
+            raise PermanentError("order.created without order_id")
+        try:
+            quantity = int(message.payload["quantity"])
+            unit_price_cents = int(message.payload["unit_price_cents"])
+        except (KeyError, ValueError) as exc:
+            msg = "order.created needs integer quantity and unit_price_cents"
+            raise PermanentError(msg) from exc
+        if quantity <= 0 or unit_price_cents < 0:
+            raise PermanentError("order.created has out-of-range amounts")
+        self._ledger.record(order_id, quantity * unit_price_cents)

@@ -1,0 +1,35 @@
+id = "angular-add-settings-feature"
+title = "Add a lazy-loaded Settings feature with a validated form"
+stack = "angular"
+profile = "frontend-app"
+prompt = """
+Add a `Settings` feature reachable at `/settings`, following the structure of the existing `tasks` feature
+(feature folder, lazy-loaded route, container + presentational components, OnPush/signals).
+It contains a typed reactive form with one field, `displayName`: required, at least 3 characters, and not blank.
+Show validation messages accessibly. Add unit tests that assert the validation behaviour.
+Follow the project's lint rules and PES standards; do not change unrelated code.
+"""
+
+[[assert]]
+id = "eval.settings-route-lazy"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/app/app.routes.ts"
+pattern = '''(?s)path:\s*'settings'.*?(loadComponent|loadChildren)'''
+message = "The /settings route is missing or not lazy-loaded in app.routes.ts."
+
+[[assert]]
+id = "eval.settings-validation"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/app/features/settings/**/*.ts"
+pattern = 'Validators\.minLength|minLength'
+message = "No minimum-length validation exists under features/settings."
+
+[[assert]]
+id = "eval.settings-tests"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/app/features/settings/**/*.spec.ts"
+pattern = "(?is)displayName.*(invalid|error|required|minlength)"
+message = "No spec under features/settings asserts displayName validation."

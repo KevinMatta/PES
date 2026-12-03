@@ -1,0 +1,40 @@
+using [[ Name ]].Application.Items;
+using [[ Name ]].Domain.Items;
+using [[ Name ]].Infrastructure;
+
+namespace [[ Name ]].Api.Tests;
+
+/// <summary>Unit tests for the inner layers: no HTTP host is started.</summary>
+public sealed class ItemServiceTests
+{
+    [Fact]
+    public void Item_trims_its_name()
+    {
+        var item = Item.Create("  widget ", 2);
+
+        Assert.Equal("widget", item.Name);
+        Assert.Equal(2, item.Quantity);
+    }
+
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("   ", 1)]
+    [InlineData("widget", 0)]
+    public void Item_rejects_invalid_state(string name, int quantity)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Item.Create(name, quantity));
+    }
+
+    [Fact]
+    public async Task Service_lists_created_items_ordered_by_name()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = new ItemService(new InMemoryItemRepository());
+        await service.CreateAsync("b-item", 1, cancellationToken);
+        await service.CreateAsync("a-item", 1, cancellationToken);
+
+        var items = await service.ListAsync(cancellationToken);
+
+        Assert.Equal(["a-item", "b-item"], items.Select(item => item.Name));
+    }
+}

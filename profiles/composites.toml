@@ -1,0 +1,8 @@
+[[composite]]
+id = "dotnet-angular"
+description = ".NET API (backend/) + Angular SPA (frontend/) in one repository"
+default_profile = "fullstack"
+parts = [
+  { stack = "dotnet-api", dir = "backend" },
+  { stack = "angular", dir = "frontend" },
+]

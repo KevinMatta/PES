@@ -1,0 +1,578 @@
+# Checks for the dotnet plugin. Paths and globs are relative to the part directory (where global.json lives).
+
+# ---------------------------------------------------------------- quality
+[[check]]
+id = "dotnet.warnings-as-errors"
+standard = "PES-QUAL-001"
+phase = "fast"
+message = "Directory.Build.props must make compiler and analyzer warnings fail the build."
+fix = "In Directory.Build.props set <TreatWarningsAsErrors>true</TreatWarningsAsErrors>. Fix warnings in code; do not add NoWarn entries to hide them."
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = '<TreatWarningsAsErrors>\s*true\s*</TreatWarningsAsErrors>'
+
+[[check]]
+id = "dotnet.build-clean"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "`dotnet build -warnaserror` fails: the solution has compiler or analyzer warnings."
+fix = "Run `dotnet build -warnaserror`, then fix each reported diagnostic in code (do not suppress it with #pragma or NoWarn)."
+kind = "command"
+tool = "dotnet"
+run = ["dotnet", "build", "-warnaserror", "--nologo"]
+timeout_secs = 900
+
+[[check]]
+id = "dotnet.nullable-enabled"
+standard = "PES-QUAL-002"
+phase = "fast"
+message = "Nullable reference types are not enabled for every project."
+fix = "In Directory.Build.props set <Nullable>enable</Nullable> and remove any <Nullable>disable</Nullable> from project files."
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = '<Nullable>\s*enable\s*</Nullable>'
+
+[[check]]
+id = "dotnet.editorconfig"
+standard = "PES-QUAL-003"
+phase = "fast"
+message = "The repository .editorconfig is missing or is not marked as root."
+fix = "Restore .editorconfig at the part root with `root = true` and the formatting, naming and analyzer severity rules."
+kind = "file_contains"
+glob = ".editorconfig"
+pattern = '(?m)^root\s*=\s*true'
+
+[[check]]
+id = "dotnet.format-clean"
+standard = "PES-QUAL-003"
+phase = "full"
+message = "`dotnet format --verify-no-changes` reports formatting or style differences."
+fix = "Run `dotnet format` in the part directory and commit the result."
+kind = "command"
+tool = "dotnet"
+run = ["dotnet", "format", "--verify-no-changes", "--no-restore", "--verbosity", "minimal"]
+timeout_secs = 600
+
+[[check]]
+id = "dotnet.shared-analyzer-config"
+standard = "PES-QUAL-004"
+phase = "fast"
+message = "Analyzer configuration is not shared at repository level (Directory.Build.props must set AnalysisMode and EnforceCodeStyleInBuild)."
+fix = "In Directory.Build.props set <AnalysisMode>Recommended</AnalysisMode> (or stricter) and <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>; keep severities in .editorconfig, not per project."
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = '(?s)(<AnalysisMode>.*<EnforceCodeStyleInBuild>\s*true|<EnforceCodeStyleInBuild>\s*true.*<AnalysisMode>)'
+
+[[check]]
+id = "dotnet.sdk-pinned"
+standard = "PES-QUAL-005"
+phase = "fast"
+message = "global.json does not pin the .NET SDK version."
+fix = 'Create global.json with {"sdk":{"version":"10.0.100","rollForward":"latestFeature"}} (use the SDK version the team builds with).'
+kind = "file_contains"
+glob = "global.json"
+pattern = '(?s)"sdk"\s*:\s*\{[^}]*"version"\s*:\s*"\d+\.\d+\.\d+"'
+
+[[check]]
+id = "dotnet.lock-files-enabled"
+standard = "PES-QUAL-005"
+phase = "fast"
+message = "NuGet lock files are not enabled, so restores are not reproducible."
+fix = "In Directory.Build.props set <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>, run `dotnet restore`, and commit every packages.lock.json."
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = '<RestorePackagesWithLockFile>\s*true\s*</RestorePackagesWithLockFile>'
+
+[[check]]
+id = "dotnet.lock-files-present"
+standard = "PES-QUAL-005"
+phase = "full"
+message = "No packages.lock.json found under src/: the restore result is not pinned."
+fix = "Run `dotnet restore` and commit the generated packages.lock.json files (CI restores with --locked-mode)."
+kind = "file_contains"
+glob = "src/**/packages.lock.json"
+pattern = '"version"\s*:\s*\d+'
+
+[[check]]
+id = "dotnet.unused-code-analyzers"
+standard = "PES-QUAL-006"
+severity = "warning"
+phase = "fast"
+message = "Unused usings are not reported as warnings."
+fix = "In .editorconfig add `dotnet_diagnostic.IDE0005.severity = warning` (it is enforced in the build because EnforceCodeStyleInBuild is on)."
+kind = "file_contains"
+glob = ".editorconfig"
+pattern = 'dotnet_diagnostic\.IDE0005\.severity\s*=\s*(warning|error)'
+
+# ---------------------------------------------------------------- clean code and complexity
+[[check]]
+id = "dotnet.file-size"
+standard = "PES-CLEAN-003"
+phase = "fast"
+message = "A C# source file exceeds 400 lines."
+fix = "Split the file by responsibility (one type or one cohesive set of types per file) until each file is at most 400 lines."
+kind = "max_lines"
+glob = "src/**/*.cs"
+max = 400
+exclude = ["**/obj/**", "**/bin/**", "**/Migrations/**"]
+
+[[check]]
+id = "dotnet.no-empty-catch"
+standard = "PES-CLEAN-005"
+phase = "fast"
+message = "An empty catch block swallows an exception."
+fix = "Handle the exception (log it with ILogger and recover or rethrow), catch a specific exception type, or remove the try/catch. Never leave `catch { }`."
+kind = "forbid_pattern"
+glob = "{src,tests}/**/*.cs"
+pattern = 'catch\s*(\([^)]*\))?\s*(when\s*\([^)]*\)\s*)?\{\s*\}'
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.complexity-threshold"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "CodeMetricsConfig.txt does not set a CA1502 cyclomatic complexity threshold."
+fix = "Create CodeMetricsConfig.txt at the part root containing `CA1502: 10`."
+kind = "file_contains"
+glob = "CodeMetricsConfig.txt"
+pattern = '(?m)^CA1502\s*:\s*\d+'
+
+[[check]]
+id = "dotnet.complexity-enabled"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "Analyzer CA1502 (excessive complexity) is not raised to warning or error."
+fix = "In .editorconfig add `dotnet_diagnostic.CA1502.severity = warning` (warnings are errors in this project)."
+kind = "file_contains"
+glob = ".editorconfig"
+pattern = 'dotnet_diagnostic\.CA1502\.severity\s*=\s*(warning|error)'
+
+[[check]]
+id = "dotnet.complexity-wired"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "CodeMetricsConfig.txt is not passed to the compiler as an analyzer additional file, so CA1502 uses its default threshold."
+fix = 'In Directory.Build.props add <ItemGroup><AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" /></ItemGroup>.'
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = 'AdditionalFiles\s+Include="[^"]*CodeMetricsConfig\.txt"'
+
+[[check]]
+id = "dotnet.parameter-count"
+standard = "PES-CPLX-003"
+phase = "fast"
+message = "A method signature declares six or more parameters on one line."
+fix = "Group related parameters into a record or parameter object and pass that instead. Constructors that only receive injected services may be recorded as an exception with a reason."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = '^\s*(public|internal|private|protected)\b[^=;{]*\((?:[^(),<>]+,){5,}[^(),<>]*\)'
+exclude = ["**/obj/**", "**/bin/**", "**/Migrations/**"]
+
+# ---------------------------------------------------------------- architecture
+[[check]]
+id = "dotnet.architecture-tests"
+standard = "PES-ARCH-001"
+phase = "fast"
+message = "Dependency rules are not enforced by architecture tests (no test file under tests/**/Architecture/ loads an ArchUnitNET architecture)."
+fix = "Add tests/<Name>.Api.Tests/Architecture/ArchitectureTests.cs that loads the assemblies with ArchLoader and asserts the layer/slice/module rules through ArchRuleAssert.Holds."
+kind = "file_contains"
+glob = "tests/**/Architecture/*Tests.cs"
+pattern = 'ArchLoader'
+
+[[check]]
+id = "dotnet.no-business-logic-in-endpoints"
+standard = "PES-ARCH-002"
+phase = "fast"
+message = "Endpoint, controller or feature-registration code touches data access or the raw HttpContext."
+fix = "Move the logic into a handler, application service or repository behind an interface and inject that; endpoint mapping code should only bind, call and translate the result."
+kind = "forbid_pattern"
+glob = "src/**/*{Endpoints,Endpoint,Controller,Feature,Module}.cs"
+pattern = '\b(\w*DbContext|IDbConnection|SqlConnection|NpgsqlConnection|HttpContext)\b'
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.no-dependency-cycles"
+standard = "PES-ARCH-006"
+phase = "fast"
+message = "Architecture tests do not check for dependency cycles. MSBuild already rejects project reference cycles; namespace cycles need a rule."
+fix = "In tests/**/Architecture/ArchitectureTests.cs add `Slices().Matching(\"<Root>.<Area>.(*)\").Should().BeFreeOfCycles()` for the slices or modules, and run it through ArchRuleAssert.Holds."
+kind = "file_contains"
+glob = "tests/**/Architecture/*Tests.cs"
+pattern = 'BeFreeOfCycles'
+
+# ---------------------------------------------------------------- testing
+[[check]]
+id = "dotnet.test-project"
+standard = "PES-TEST-001"
+phase = "fast"
+message = "No test project referencing a test framework exists under tests/."
+fix = "Create tests/<Name>.Api.Tests with xunit.v3 and Microsoft.AspNetCore.Mvc.Testing, and add it to the solution."
+kind = "file_contains"
+glob = "tests/**/*.csproj"
+pattern = '(?i)(xunit|nunit|mstest)'
+
+[[check]]
+id = "dotnet.tests-pass"
+standard = "PES-TEST-001"
+phase = "full"
+message = "`dotnet test` fails."
+fix = "Run `dotnet test` and fix the failing tests or the code they exercise; do not delete or skip tests to get green."
+kind = "command"
+tool = "dotnet"
+run = ["dotnet", "test"]
+timeout_secs = 1200
+
+[[check]]
+id = "dotnet.no-tautological-asserts"
+standard = "PES-TEST-002"
+phase = "fast"
+message = "A test asserts a constant or has an empty body, so it cannot fail."
+fix = "Assert an observable result of the code under test (a return value, a state change, an HTTP status and body). Delete tests that cannot fail."
+kind = "forbid_pattern"
+glob = "tests/**/*.cs"
+pattern = 'Assert\.(True\(\s*true\s*[,)]|False\(\s*false\s*[,)]|Equal\(\s*(true|1)\s*,\s*(true|1)\s*\))|Assert\.True\(\s*1\s*==\s*1\s*\)|\[(Fact|Theory)[^\]]*\]\s*public\s+(async\s+)?(void|Task)\s+\w+\([^)]*\)\s*\{\s*\}'
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.no-sleeps-in-tests"
+standard = "PES-TEST-007"
+phase = "fast"
+message = "A test sleeps or delays, which makes it slow and flaky."
+fix = "Await the real condition (the awaited task, a TaskCompletionSource, an event) or inject a fake TimeProvider and advance it."
+kind = "forbid_pattern"
+glob = "tests/**/*.cs"
+pattern = '\b(Thread\.Sleep|Task\.Delay)\s*\('
+exclude = ["**/obj/**", "**/bin/**"]
+
+# ---------------------------------------------------------------- security
+[[check]]
+id = "dotnet.input-validation"
+standard = "PES-SEC-002"
+phase = "fast"
+profiles = ["minimal-api", "modular-monolith", "enterprise-application", "microservices", "saas", "fullstack"]
+message = "Request validation is not enabled in the host."
+fix = "In Program.cs call builder.Services.AddValidation() and put DataAnnotations ([Required], [StringLength], [Range]) on public request records. Modules call AddValidation() in their own Add<Module>Module method too."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '\.AddValidation\s*\('
+
+[[check]]
+id = "dotnet.no-sql-string-building"
+standard = "PES-SEC-004"
+phase = "fast"
+message = "SQL is built from interpolated or concatenated strings."
+fix = "Use parameters: FromSql / ExecuteSql with an interpolated string (EF Core parameterizes it), or FromSqlRaw/ExecuteSqlRaw/SqlCommand with placeholders and explicit parameters. Never concatenate user input."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = '(FromSqlRaw|ExecuteSqlRaw|SqlQueryRaw)\s*\(\s*(\$@?"|@\$")|(FromSqlRaw|ExecuteSqlRaw|SqlQueryRaw)\s*\([^)]*"\s*\+|CommandText\s*=\s*(\$@?"|@\$"|[^;]*"\s*\+)|new\s+\w*Command\s*\(\s*(\$@?"|@\$")'
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.fallback-authorization-policy"
+standard = "PES-SEC-005"
+phase = "fast"
+message = "No fallback authorization policy requiring authenticated users, so new endpoints would be public by default."
+fix = "In Program.cs add builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build()) and call app.UseAuthentication() and app.UseAuthorization()."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(SetFallbackPolicy|FallbackPolicy\s*=)[^;]*RequireAuthenticatedUser'
+
+[[check]]
+id = "dotnet.no-stray-allow-anonymous"
+standard = "PES-SEC-005"
+phase = "fast"
+message = "AllowAnonymous is used outside Program.cs. Only the health and OpenAPI endpoints may be anonymous."
+fix = "Remove AllowAnonymous and require authentication, or add a named authorization policy with RequireAuthorization(\"policy\"). A genuinely public endpoint needs an ADR and an exception in .pes/exceptions.toml."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = 'AllowAnonymous'
+exclude = ["**/obj/**", "**/bin/**", "src/**/Program.cs"]
+
+[[check]]
+id = "dotnet.https-hsts"
+standard = "PES-SEC-007"
+phase = "fast"
+message = "HTTPS redirection and HSTS are not both configured in the host pipeline."
+fix = "In Program.cs add app.UseHsts() (outside Development) and app.UseHttpsRedirection()."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(UseHsts\s*\(.*UseHttpsRedirection\s*\(|UseHttpsRedirection\s*\(.*UseHsts\s*\()'
+
+[[check]]
+id = "dotnet.cors-enabled"
+standard = "PES-SEC-007"
+phase = "fast"
+message = "CORS is not configured in the host."
+fix = "In Program.cs call builder.Services.AddCors(...) with WithOrigins(configured origins) and app.UseCors()."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(AddCors\s*\(.*UseCors\s*\(|UseCors\s*\(.*AddCors\s*\()'
+
+[[check]]
+id = "dotnet.cors-no-wildcard"
+standard = "PES-SEC-007"
+phase = "fast"
+message = "CORS allows any origin."
+fix = "List the allowed origins explicitly with WithOrigins(...) from configuration (Cors:AllowedOrigins). Never use AllowAnyOrigin(), a \"*\" origin or SetIsOriginAllowed(_ => true)."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = 'AllowAnyOrigin|WithOrigins\(\s*"\*"\s*\)|SetIsOriginAllowed\(\s*\w+\s*=>\s*true\s*\)'
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.security-headers"
+standard = "PES-SEC-007"
+phase = "fast"
+message = "The security headers middleware is not part of the request pipeline."
+fix = "Keep src/<Name>.Api/Security/SecurityHeadersMiddleware.cs and register it in Program.cs with app.UseMiddleware<SecurityHeadersMiddleware>()."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = 'UseMiddleware<\s*SecurityHeadersMiddleware\s*>'
+
+[[check]]
+id = "dotnet.rate-limiting"
+standard = "PES-SEC-008"
+severity = "warning"
+phase = "fast"
+message = "Rate limiting is not configured in the host."
+fix = "In Program.cs call builder.Services.AddRateLimiter(...) with a limiter and app.UseRateLimiter() before authentication."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(AddRateLimiter\s*\(.*UseRateLimiter\s*\(|UseRateLimiter\s*\(.*AddRateLimiter\s*\()'
+
+[[check]]
+id = "dotnet.nuget-audit-enabled"
+standard = "PES-SEC-011"
+phase = "fast"
+message = "NuGet audit does not cover transitive packages."
+fix = "In Directory.Build.props set <NuGetAudit>true</NuGetAudit> and <NuGetAuditMode>all</NuGetAuditMode>."
+kind = "file_contains"
+glob = "Directory.Build.props"
+pattern = '<NuGetAuditMode>\s*all\s*</NuGetAuditMode>'
+
+[[check]]
+id = "dotnet.nuget-audit-not-disabled"
+standard = "PES-SEC-011"
+phase = "fast"
+message = "NuGet audit is disabled in a project or props file."
+fix = "Remove <NuGetAudit>false</NuGetAudit>; upgrade the vulnerable package instead of hiding the warning."
+kind = "forbid_pattern"
+glob = "**/*.{props,csproj,targets}"
+pattern = '<NuGetAudit>\s*false\s*</NuGetAudit>'
+
+[[check]]
+id = "dotnet.vulnerable-packages"
+standard = "PES-SEC-011"
+phase = "full"
+message = "`dotnet restore` reports vulnerable packages (NU1901-NU1904 are errors in this project)."
+fix = "Run `dotnet list package --vulnerable --include-transitive`, then raise the package version in Directory.Packages.props (add a direct PackageVersion to override a transitive one). Do not suppress NU190x."
+kind = "command"
+tool = "dotnet"
+run = ["dotnet", "restore", "--nologo"]
+timeout_secs = 600
+
+# ---------------------------------------------------------------- performance
+[[check]]
+id = "dotnet.no-blocking-on-async"
+standard = "PES-PERF-001"
+phase = "fast"
+message = "Blocking on a task (.Result, .Wait(), .GetAwaiter().GetResult(), Task.WaitAll) risks deadlocks and thread starvation."
+fix = "Make the method async and `await` the call (propagate async up to the endpoint handler). Use Task.WhenAll instead of Task.WaitAll."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = '\.Result\b|\.Wait\s*\(|\.GetAwaiter\s*\(\s*\)\s*\.GetResult\s*\(|Task\.WaitAll\s*\(|Task\.WaitAny\s*\('
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.httpclient-factory"
+standard = "PES-PERF-002"
+severity = "warning"
+phase = "fast"
+message = "HttpClient is created with `new HttpClient()`, which leaks sockets or ignores DNS changes."
+fix = "Register a typed or named client with services.AddHttpClient<TClient>() and inject it (or IHttpClientFactory)."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = 'new\s+HttpClient\s*\('
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.cancellation-propagated"
+standard = "PES-PERF-010"
+severity = "warning"
+phase = "fast"
+message = "CancellationToken.None or default is passed instead of the request's token."
+fix = "Accept a CancellationToken parameter in the handler and pass it through every async call."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = 'CancellationToken\.None|default\s*\(\s*CancellationToken\s*\)'
+exclude = ["**/obj/**", "**/bin/**"]
+
+# ---------------------------------------------------------------- api
+[[check]]
+id = "dotnet.problem-details"
+standard = "PES-API-002"
+phase = "fast"
+message = "The host does not return RFC 9457 problem details for errors."
+fix = "In Program.cs call builder.Services.AddProblemDetails() and app.UseExceptionHandler() (and app.UseStatusCodePages()); return TypedResults.Problem / ValidationProblem from handlers."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(AddProblemDetails\s*\(.*UseExceptionHandler\s*\(|UseExceptionHandler\s*\(.*AddProblemDetails\s*\()'
+
+[[check]]
+id = "dotnet.openapi"
+standard = "PES-API-005"
+phase = "fast"
+message = "The OpenAPI document is not generated and published."
+fix = "In Program.cs call builder.Services.AddOpenApi() and app.MapOpenApi() (anonymous), and describe endpoints with WithTags/Produces."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(AddOpenApi\s*\(.*MapOpenApi\s*\(|MapOpenApi\s*\(.*AddOpenApi\s*\()'
+
+# ---------------------------------------------------------------- observability
+[[check]]
+id = "dotnet.no-console-output"
+standard = "PES-OBS-001"
+phase = "fast"
+message = "Console output used for diagnostics instead of structured logging."
+fix = "Inject ILogger<T> and log with a constant message template and named placeholders, e.g. logger.LogInformation(\"Order {OrderId} placed\", id)."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = '\bConsole\s*\.\s*(Write|WriteLine|Error|Out)\b|\bDebug\s*\.\s*Write(Line)?\s*\('
+exclude = ["**/obj/**", "**/bin/**"]
+
+[[check]]
+id = "dotnet.health-endpoints"
+standard = "PES-OBS-002"
+severity = "warning"
+phase = "fast"
+profiles = ["minimal-api", "modular-monolith", "enterprise-application", "microservices", "saas", "fullstack"]
+message = "No health endpoint is configured."
+fix = "In Program.cs call builder.Services.AddHealthChecks() and app.MapHealthChecks(\"/health\").AllowAnonymous()."
+kind = "file_contains"
+glob = "src/**/Program.cs"
+pattern = '(?s)(AddHealthChecks\s*\(.*MapHealthChecks\s*\(|MapHealthChecks\s*\(.*AddHealthChecks\s*\()'
+
+[[check]]
+id = "dotnet.worker-health-reporting"
+standard = "PES-OBS-002"
+severity = "warning"
+phase = "fast"
+profiles = ["worker-service"]
+message = "The worker does not register health checks, so the orchestrator cannot tell whether it is alive."
+fix = "In *ServiceCollectionExtensions.cs call services.AddHealthChecks().AddCheck<...>() and register an IHealthCheckPublisher (the generated FileHealthPublisher writes a probe file read by `--healthcheck`)."
+kind = "file_contains"
+glob = "src/**/*ServiceCollectionExtensions.cs"
+pattern = 'AddHealthChecks\s*\('
+
+[[check]]
+id = "dotnet.openapi-contract-test"
+standard = "PES-TEST-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The service has no contract test pinning its OpenAPI document."
+fix = "Commit the published document as contracts/openapi.json and add tests/**/OpenApiContractTests.cs that compares it with GET /openapi/v1.json."
+kind = "file_contains"
+glob = "tests/**/*ContractTests.cs"
+pattern = 'openapi'
+
+[[check]]
+id = "dotnet.service-tracing-hook"
+standard = "PES-OBS-003"
+phase = "fast"
+profiles = ["microservices"]
+message = "The service has no tracing hook (ActivitySource)."
+fix = "Add an ActivitySource named after the service in src/<Name>.Api/Telemetry/ServiceTelemetry.cs (file name ending in Telemetry.cs), start spans with it, and register it with OpenTelemetry (AddSource)."
+kind = "file_contains"
+glob = "src/**/*Telemetry.cs"
+pattern = 'new\s+ActivitySource\s*\(|ActivitySource\s+\w+\s*=\s*new'
+
+# ---------------------------------------------------------------- container image (microservices profile ships a Dockerfile)
+[[check]]
+id = "dotnet.dockerfile-no-latest"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile uses a floating base image (`:latest`), so builds are not reproducible."
+fix = "Pin every FROM to an exact tag (for example mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled) or a digest."
+kind = "forbid_pattern"
+glob = "Dockerfile"
+pattern = '(?i)^\s*FROM\s+(--\S+\s+)*\S+:latest(\s|$)'
+
+[[check]]
+id = "dotnet.dockerfile-pinned-base"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "A Dockerfile FROM has neither a tag nor a digest (an untagged image means :latest)."
+fix = "Add an exact tag or @sha256 digest to the base image. Do not reference earlier stages with FROM <stage>; use COPY --from=<stage>."
+kind = "forbid_pattern"
+glob = "Dockerfile"
+pattern = '(?i)^\s*FROM\s+(--\S+\s+)*([^s\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|s[^c\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|sc[^r\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|scr[^a\s:@][^\s:@][^\s:@][^\s:@]|scra[^t\s:@][^\s:@][^\s:@]|scrat[^c\s:@][^\s:@]|scratc[^h\s:@]|[^\s:@]{1,6}|[^\s:@]{8,})(\s|$)'
+
+[[check]]
+id = "dotnet.dockerfile-user"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile never switches to an unprivileged user."
+fix = "Add `USER $APP_UID` in the final stage (the aspnet images ship the unprivileged `app` user)."
+kind = "file_contains"
+glob = "Dockerfile"
+pattern = '(?im)^USER\s+\S+'
+
+[[check]]
+id = "dotnet.dockerfile-no-root"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile runs as root."
+fix = "Replace `USER root` (or `USER 0`) with `USER $APP_UID` and do privileged steps only in the build stage."
+kind = "forbid_pattern"
+glob = "Dockerfile"
+pattern = '(?i)^\s*USER\s+(root|0)(\s|:|$)'
+
+[[check]]
+id = "dotnet.dockerfile-healthcheck"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile has no HEALTHCHECK."
+fix = 'Add HEALTHCHECK CMD ["dotnet", "<Name>.Api.dll", "--healthcheck"] (the service built-in probe; the runtime image has no curl).'
+kind = "file_contains"
+glob = "Dockerfile"
+pattern = '(?m)^HEALTHCHECK\s+(CMD|--\S+)'
+
+# ---------------------------------------------------------------- dependencies
+[[check]]
+id = "dotnet.central-package-management"
+standard = "PES-DEP-001"
+severity = "warning"
+phase = "fast"
+message = "Package versions are not centrally managed and pinned."
+fix = "Create Directory.Packages.props with <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally> and move every Version attribute out of project files into <PackageVersion> entries."
+kind = "file_contains"
+glob = "Directory.Packages.props"
+pattern = '<ManagePackageVersionsCentrally>\s*true\s*</ManagePackageVersionsCentrally>'
+
+[[check]]
+id = "dotnet.dependabot"
+standard = "PES-DEP-004"
+severity = "warning"
+phase = "fast"
+message = "No automated dependency update configuration."
+fix = "Add .github/dependabot.yml with a `nuget` ecosystem entry (weekly) for this directory."
+kind = "file_exists"
+paths = [".github/dependabot.yml", ".github/dependabot.yaml"]
+
+# ---------------------------------------------------------------- database (only when a database is added; modular-monolith profile)
+[[check]]
+id = "dotnet.no-ensure-created"
+standard = "PES-DB-001"
+phase = "fast"
+profiles = ["modular-monolith", "enterprise-application"]
+message = "Schema is created at runtime (EnsureCreated) instead of by versioned migrations."
+fix = "Use EF Core migrations: `dotnet ef migrations add <Name>` committed under the module's Migrations folder, applied with `dotnet ef database update` or a migration bundle in the deployment pipeline. Remove EnsureCreated."
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = 'EnsureCreated(Async)?\s*\('
+exclude = ["**/obj/**", "**/bin/**"]

@@ -1,0 +1,67 @@
+"""Handler pipeline: idempotency check -> handler lookup -> bounded retries -> dead letter."""
+
+import logging
+from collections.abc import Mapping
+from enum import StrEnum
+
+from [[ name_snake ]].errors import PermanentError, TransientError
+from [[ name_snake ]].handlers import Handler
+from [[ name_snake ]].messages import Message
+from [[ name_snake ]].ports import DeadLetterSink, IdempotencyStore
+from [[ name_snake ]].retry import RetryPolicy
+
+logger = logging.getLogger(__name__)
+
+
+class Outcome(StrEnum):
+    PROCESSED = "processed"
+    DUPLICATE = "duplicate"
+    DEAD_LETTERED = "dead_lettered"
+
+
+class HandlerPipeline:
+    def __init__(
+        self,
+        handlers: Mapping[str, Handler],
+        idempotency: IdempotencyStore,
+        dead_letters: DeadLetterSink,
+        retry: RetryPolicy | None = None,
+    ) -> None:
+        self._handlers = handlers
+        self._idempotency = idempotency
+        self._dead_letters = dead_letters
+        self._retry = retry or RetryPolicy()
+
+    def process(self, message: Message) -> Outcome:
+        """Handle one message exactly once from the point of view of the handlers."""
+        if self._idempotency.seen(message.id):
+            return Outcome.DUPLICATE
+        handler = self._handlers.get(message.type)
+        if handler is None:
+            return self._dead_letter(message, f"no handler for type {message.type!r}")
+        return self._attempt(handler, message)
+
+    def _attempt(self, handler: Handler, message: Message) -> Outcome:
+        for attempt in range(self._retry.max_attempts):
+            try:
+                handler.handle(message)
+            except PermanentError as exc:
+                return self._dead_letter(message, str(exc))
+            except TransientError:
+                self._back_off(message, attempt)
+            else:
+                self._idempotency.mark(message.id)
+                return Outcome.PROCESSED
+        return self._dead_letter(message, "retries exhausted")
+
+    def _back_off(self, message: Message, attempt: int) -> None:
+        extra = {"message_id": message.id, "attempt": attempt + 1}
+        logger.warning("transient failure", extra=extra)
+        if attempt + 1 < self._retry.max_attempts:
+            self._retry.sleep(self._retry.base_delay * 2**attempt)
+
+    def _dead_letter(self, message: Message, reason: str) -> Outcome:
+        logger.error("dead-lettered", extra={"message_id": message.id, "reason": reason})
+        self._dead_letters.put(message, reason)
+        self._idempotency.mark(message.id)
+        return Outcome.DEAD_LETTERED

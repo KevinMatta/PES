@@ -1,0 +1,32 @@
+"""Architecture rules for the layered-commands layout (PES-ARCH-001, PES-ARCH-006).
+
+Layers: `cli` (parsing, dispatch, exit codes) -> `commands` (use cases) -> nothing else.
+`output` is the only module that prints; commands never parse arguments or print.
+"""
+
+from _archlib import PACKAGE, external_imports, find_cycle, forbidden_edges, import_graph
+
+
+def test_commands_do_not_depend_on_the_cli_or_output_layers() -> None:
+    graph = import_graph()
+    forbidden = (f"{PACKAGE}.cli", f"{PACKAGE}.output", f"{PACKAGE}.__main__")
+
+    assert forbidden_edges(graph, f"{PACKAGE}.commands", forbidden) == []
+    assert "argparse" not in external_imports(f"{PACKAGE}.commands")
+
+
+def test_output_depends_on_no_other_layer() -> None:
+    forbidden = (f"{PACKAGE}.cli", f"{PACKAGE}.commands")
+
+    assert forbidden_edges(import_graph(), f"{PACKAGE}.output", forbidden) == []
+
+
+def test_only_the_main_module_imports_the_cli() -> None:
+    graph = import_graph()
+    importers = [m for m, targets in graph.items() if f"{PACKAGE}.cli" in targets]
+
+    assert importers == [f"{PACKAGE}.__main__"]
+
+
+def test_no_import_cycles() -> None:
+    assert find_cycle(import_graph()) == []

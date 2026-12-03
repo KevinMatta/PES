@@ -1,0 +1,40 @@
+"""Property tests: invariants that must hold for any input, not just the sample file."""
+
+import random
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from [[ name_snake ]].models import Reject, Sale
+from [[ name_snake ]].stages.aggregate import aggregate
+from [[ name_snake ]].stages.validate import parse_row
+
+sales = st.builds(
+    Sale,
+    sku=st.sampled_from(["a", "b", "c", "d"]),
+    quantity=st.integers(min_value=1, max_value=1_000),
+    unit_price_cents=st.integers(min_value=0, max_value=100_000),
+)
+
+
+@given(st.lists(sales))
+def test_aggregate_preserves_totals(items: list[Sale]) -> None:
+    totals = aggregate(items)
+
+    assert sum(t.quantity for t in totals) == sum(s.quantity for s in items)
+    revenue = sum(s.quantity * s.unit_price_cents for s in items)
+    assert sum(t.revenue_cents for t in totals) == revenue
+    assert [t.sku for t in totals] == sorted({s.sku for s in items})
+
+
+@given(st.lists(sales), st.randoms())
+def test_aggregate_ignores_input_order(items: list[Sale], rnd: random.Random) -> None:
+    shuffled = list(items)
+    rnd.shuffle(shuffled)
+
+    assert aggregate(shuffled) == aggregate(items)
+
+
+@given(st.dictionaries(st.text(max_size=5), st.text(max_size=12), max_size=4))
+def test_parse_row_never_raises(row: dict[str, str]) -> None:
+    assert isinstance(parse_row(1, row), (Sale, Reject))

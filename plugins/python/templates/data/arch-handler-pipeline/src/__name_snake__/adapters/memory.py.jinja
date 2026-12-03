@@ -1,0 +1,49 @@
+"""In-memory adapters for development and tests. Replace with your queue, store and database."""
+
+import queue
+
+from [[ name_snake ]].messages import Message
+
+
+class InMemoryQueue:
+    def __init__(self) -> None:
+        self._queue: queue.Queue[Message] = queue.Queue()
+
+    def put(self, message: Message) -> None:
+        self._queue.put(message)
+
+    def poll(self, timeout: float) -> Message | None:
+        try:
+            return self._queue.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def ack(self, message: Message) -> None:
+        """Nothing to acknowledge: `get` already removed the message. Real brokers ack here."""
+
+
+class InMemoryIdempotencyStore:
+    def __init__(self) -> None:
+        self._seen: set[str] = set()
+
+    def seen(self, message_id: str) -> bool:
+        return message_id in self._seen
+
+    def mark(self, message_id: str) -> None:
+        self._seen.add(message_id)
+
+
+class ListDeadLetterSink:
+    def __init__(self) -> None:
+        self.items: list[tuple[Message, str]] = []
+
+    def put(self, message: Message, reason: str) -> None:
+        self.items.append((message, reason))
+
+
+class InMemoryLedger:
+    def __init__(self) -> None:
+        self.entries: dict[str, int] = {}
+
+    def record(self, order_id: str, total_cents: int) -> None:
+        self.entries[order_id] = total_cents

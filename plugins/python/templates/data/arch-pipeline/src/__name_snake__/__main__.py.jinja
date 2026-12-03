@@ -1,0 +1,48 @@
+"""`python -m [[ name_snake ]] INPUT.csv OUTPUT.json`: run the pipeline once.
+
+Exit codes: 0 success, 1 unreadable input, 2 invalid usage, 3 data-quality gate failed.
+"""
+
+import argparse
+import logging
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from [[ name_snake ]].logging_config import configure_logging
+from [[ name_snake ]].runner import DataQualityError, run
+
+logger = logging.getLogger("[[ name_snake ]]")
+
+EXIT_FAILURE = 1
+EXIT_QUALITY = 3
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="[[ name_kebab ]]",
+        description="Aggregate sales per SKU.",
+    )
+    parser.add_argument("source", type=Path, help="input CSV (sku,quantity,unit_price)")
+    parser.add_argument("destination", type=Path, help="output JSON report")
+    parser.add_argument(
+        "--max-reject-ratio",
+        type=float,
+        default=0.0,
+        help="tolerated share of rejected rows",
+    )
+    args = parser.parse_args(argv)
+    configure_logging()
+    try:
+        run(args.source, args.destination, args.max_reject_ratio)
+    except DataQualityError:
+        logger.exception("data quality gate failed")
+        return EXIT_QUALITY
+    except OSError:
+        logger.exception("cannot process input")
+        return EXIT_FAILURE
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

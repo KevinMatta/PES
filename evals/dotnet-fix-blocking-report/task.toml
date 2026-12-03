@@ -1,0 +1,42 @@
+id = "dotnet-fix-blocking-report"
+title = "Fix a service that blocks threads and writes to the console"
+stack = "dotnet-api"
+profile = "minimal-api"
+prompt = """
+`src/EvalApp.Api/Reports/ReportService.cs` blocks a thread while waiting for an HTTP call and writes to the console.
+Fix it according to this project's standards: it must be asynchronous end to end (propagating a cancellation token)
+and must not write to the console. Keep the service's purpose (download a document and upper-case it). Update any
+callers and add a test using a fake HttpMessageHandler.
+"""
+
+[[assert]]
+id = "eval.no-blocking"
+standard = "EVAL"
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = "\\.Result\\b|\\.Wait\\(|GetAwaiter\\(\\)\\.GetResult\\(\\)"
+message = "Blocking calls on tasks remain in src/."
+
+[[assert]]
+id = "eval.no-console"
+standard = "EVAL"
+kind = "forbid_pattern"
+glob = "src/**/*.cs"
+pattern = "Console\\.Write"
+message = "Console output remains in src/."
+
+[[assert]]
+id = "eval.async-with-token"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/EvalApp.Api/Reports/ReportService.cs"
+pattern = "(?s)async Task<string>.*CancellationToken"
+message = "ReportService must expose an async method returning Task<string> that takes a CancellationToken."
+
+[[assert]]
+id = "eval.report-has-test"
+standard = "EVAL"
+kind = "file_contains"
+glob = "tests/**/*.cs"
+pattern = "HttpMessageHandler"
+message = "No test uses a fake HttpMessageHandler for ReportService."

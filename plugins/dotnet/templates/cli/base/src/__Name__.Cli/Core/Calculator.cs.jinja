@@ -1,0 +1,14 @@
+namespace [[ Name ]].Cli.Core;
+
+/// <summary>Pure logic of the "sum" command.</summary>
+public static class Calculator
+{
+    /// <summary>Adds the numbers. Throws <see cref="OverflowException"/> when the result is not a finite number.</summary>
+    public static double Sum(IReadOnlyCollection<double> numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+
+        var total = numbers.Sum();
+        return double.IsFinite(total) ? total : throw new OverflowException("The sum is not a finite number.");
+    }
+}

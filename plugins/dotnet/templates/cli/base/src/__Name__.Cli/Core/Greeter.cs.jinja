@@ -1,0 +1,13 @@
+namespace [[ Name ]].Cli.Core;
+
+/// <summary>Pure logic of the "greet" command: no console, no argument parsing.</summary>
+public static class Greeter
+{
+    public static string Greet(string name, bool shout)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var greeting = $"Hello, {name.Trim()}!";
+        return shout ? greeting.ToUpperInvariant() : greeting;
+    }
+}

@@ -1,0 +1,5 @@
+# For fully reproducible toolchains pin an exact release here (for example channel = "1.97.1").
+# The minimum supported version is enforced by `rust-version` in Cargo.toml.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]

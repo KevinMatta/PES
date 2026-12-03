@@ -1,0 +1,13 @@
+id = "saas"
+name = "SaaS"
+description = "Multi-tenant product: fullstack, audit trail, observability and backward-compatible evolution"
+ecosystems = ["dotnet", "angular"]
+architecture = "modular-monolith + feature-folders"
+include_categories = ["*"]
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-DB-001", "PES-SEC-006", "PES-SEC-009", "PES-API-004", "PES-API-007", "PES-API-008", "PES-TEST-009", "PES-DEP-002"]
+tags = ["api", "backend", "frontend", "database"]
+testing = "unit + integration + contract tests between SPA and API + E2E for sign-up/billing journeys"
+security = "strict: tenant isolation is a tested invariant, audit logging, CSRF where cookies are used"
+performance = "API and bundle budgets; pagination everywhere; background processing for slow work"
+documentation = ["README", "ADR", "OpenAPI", "C4 context/container", "runbook"]
+agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "frontend-engineering", "database-engineering", "security-audit", "documentation"]

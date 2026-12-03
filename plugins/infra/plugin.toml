@@ -1,0 +1,22 @@
+id = "infra"
+name = "Infrastructure (containers and deployment)"
+version = "0.1.0"
+kind = "infra"
+languages = []
+tags = ["infra"]
+# First glob with matches wins (shallowest match), so list the most specific marker first.
+detect = ["**/Dockerfile", "**/docker-compose.yml", "**/k8s/**/*.yaml"]
+
+[[tool]]
+name = "docker"
+min_major = 20
+purpose = "optional: `docker compose config -q` validates the generated compose file; no daemon is needed. File-based checks run without it"
+install_hint = "https://docs.docker.com/get-docker/"
+
+[[stack]]
+id = "infra-baseline"
+description = "Language-agnostic deploy/ folder: hardened Kubernetes manifests (Deployment, Service, NetworkPolicy, kustomization), local docker-compose.yml and a Dockerfile for a prebuilt executable"
+template = "templates/baseline"
+default_profile = "microservices"
+profiles = ["microservices"]
+verify = [["docker", "compose", "-f", "deploy/docker-compose.yml", "config", "-q"]]

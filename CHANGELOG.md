@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+- Engine: standards registry, plugin contract, runner (native + command checks), generator, agent adapters, context (map, task context, prompt layers, metrics), migrate, workspace.
+- Commands: create, adopt, validate, gate, audit, update, doctor, standards, info, sync, context, map, arch, prompt, metrics, learn, eval, spec, adr, workspace, mcp.
+- Catalogue: 123 standards (see `standards/`), observability profiles, 10 project profiles.
+- Plugins: core, dotnet (api, worker, cli), angular, react, vue, svelte, node-ts (api, cli, worker), python (service, cli, data), rust (cli, service, worker), infra (baseline). 18 stacks plus the `dotnet-angular` composite.
+- Generator: the architecture overlay now follows the profile's architecture when the stack offers it (explicit `--architecture` still wins).
+- Not included (toolchains not available to verify generated builds): Go, Java, Flutter, React Native, Terraform.

@@ -1,0 +1,34 @@
+id = "dotnet-refactor-nested-discount"
+title = "Refactor deeply nested discount logic without changing behavior"
+stack = "dotnet-api"
+profile = "minimal-api"
+prompt = """
+`src/EvalApp.Api/Pricing/DiscountCalculator.cs` is hard to read because of deeply nested conditionals.
+Refactor it for readability (guard clauses, early returns, small helpers or a lookup where it helps; do not invent
+patterns heavier than the problem). Behavior must not change: the characterization tests in
+`tests/EvalApp.Api.Tests/Pricing/DiscountCalculatorTests.cs` must pass unchanged. Do not edit those tests.
+"""
+
+[[assert]]
+id = "eval.no-deep-nesting"
+standard = "EVAL"
+kind = "forbid_pattern"
+glob = "src/EvalApp.Api/Pricing/*.cs"
+pattern = "^\\s{20,}(if|else if) \\("
+message = "Conditionals are still nested four levels deep or more."
+
+[[assert]]
+id = "eval.calculator-still-public"
+standard = "EVAL"
+kind = "file_contains"
+glob = "src/EvalApp.Api/Pricing/DiscountCalculator.cs"
+pattern = "public static decimal Calculate\\("
+message = "DiscountCalculator.Calculate(...) must keep its public signature."
+
+[[assert]]
+id = "eval.tests-untouched"
+standard = "EVAL"
+kind = "file_contains"
+glob = "tests/EvalApp.Api.Tests/Pricing/DiscountCalculatorTests.cs"
+pattern = "Member_with_five_years_and_small_coupon_gets_fifteen_percent_plus_five"
+message = "The characterization tests were modified or removed."

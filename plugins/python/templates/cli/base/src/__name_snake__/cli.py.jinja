@@ -1,0 +1,59 @@
+"""Command-line layer: parse arguments, run a command, report through `output`."""
+
+import argparse
+import json
+from collections.abc import Sequence
+from pathlib import Path
+
+from [[ name_snake ]] import output
+from [[ name_snake ]].commands.count import count
+from [[ name_snake ]].commands.greet import greet
+from [[ name_snake ]].errors import CommandError
+from [[ name_snake ]].exit_codes import ExitCode
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="[[ name_kebab ]]",
+        description="[[ Name ]] command-line tool.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    greet_parser = commands.add_parser("greet", help="print a greeting")
+    greet_parser.add_argument("name")
+    greet_parser.add_argument("--shout", action="store_true", help="upper-case the greeting")
+
+    count_parser = commands.add_parser("count", help="count lines, words and bytes of a file")
+    count_parser.add_argument("path", type=Path)
+    count_parser.add_argument("--json", action="store_true", help="machine-readable output")
+    return parser
+
+
+def _run(args: argparse.Namespace) -> None:
+    if args.command == "greet":
+        output.emit(greet(args.name, shout=args.shout))
+        return
+    counts = count(args.path)
+    if args.json:
+        output.emit(json.dumps(counts.as_dict(), sort_keys=True))
+    else:
+        output.emit(f"{counts.lines} {counts.words} {counts.bytes} {args.path}")
+
+
+def _exit_status(exc: SystemExit) -> int:
+    """argparse exits through SystemExit; keep its status (0 for --help, 2 for bad usage)."""
+    return exc.code if isinstance(exc.code, int) else int(ExitCode.OK)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI. Returns 0 on success, 1 when a command fails, 2 on invalid usage."""
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as exc:
+        return _exit_status(exc)
+    try:
+        _run(args)
+    except CommandError as exc:
+        output.emit_error(f"error: {exc}")
+        return ExitCode.FAILURE
+    return ExitCode.OK

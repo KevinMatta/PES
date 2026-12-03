@@ -1,0 +1,23 @@
+"""Composition root: the only module that knows every concrete class (vertical-slice layout)."""
+
+from fastapi import FastAPI
+
+from [[ name_snake ]].app import create_app
+from [[ name_snake ]].features.items.router import build_router
+from [[ name_snake ]].features.items.service import ItemService
+from [[ name_snake ]].features.items.store import InMemoryItemStore
+from [[ name_snake ]].logging_config import configure_logging
+from [[ name_snake ]].settings import Settings
+
+
+def build_app(settings: Settings) -> FastAPI:
+    """Wire the slices. Add new slices here and nowhere else."""
+    items = ItemService(InMemoryItemStore())
+    return create_app(settings, [build_router(items)])
+
+
+def create() -> FastAPI:
+    """Uvicorn factory entry point: `uvicorn [[ name_snake ]].main:create --factory`."""
+    settings = Settings.from_env()
+    configure_logging(settings.log_level)
+    return build_app(settings)

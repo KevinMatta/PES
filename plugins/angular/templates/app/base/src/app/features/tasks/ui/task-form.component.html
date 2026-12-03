@@ -1,0 +1,35 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="field">
+    <label for="task-title">Title</label>
+    <input
+      id="task-title"
+      type="text"
+      formControlName="title"
+      [attr.aria-invalid]="title.invalid && title.touched"
+      aria-describedby="task-title-error"
+      autocomplete="off"
+    />
+    <div id="task-title-error" class="error" aria-live="polite">
+      @if (title.touched && title.errors; as errors) {
+        @if (errors['required'] || errors['blank']) {
+          <span>Enter a title.</span>
+        } @else if (errors['minlength']) {
+          <span>The title needs at least 3 characters.</span>
+        } @else if (errors['maxlength']) {
+          <span>The title can have at most {{ titleMaxLength }} characters.</span>
+        }
+      }
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="task-priority">Priority</label>
+    <select id="task-priority" formControlName="priority">
+      @for (priority of priorities; track priority) {
+        <option [value]="priority">{{ priority }}</option>
+      }
+    </select>
+  </div>
+
+  <button type="submit">Add task</button>
+</form>

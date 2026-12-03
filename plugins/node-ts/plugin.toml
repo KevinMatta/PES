@@ -1,0 +1,49 @@
+id = "node-ts"
+name = "Node.js + TypeScript"
+version = "0.1.0"
+kind = "backend"
+languages = ["typescript"]
+tags = ["node-ts", "backend"]
+# No `detect`: every marker file of a Node project (package.json, tsconfig.json) is also present in Angular
+# projects, so auto-detection would misreport frontends. Node services must be declared explicitly.
+
+[[tool]]
+name = "node"
+min_major = 22
+purpose = "runs TypeScript directly (type stripping), Vitest, ESLint and the compiled output; requires Node ^22.22.3 or ^24.15.0"
+install_hint = "https://nodejs.org/en/download"
+
+[[tool]]
+name = "npm"
+purpose = "dependency install (lockfile), scripts, npm audit"
+install_hint = "https://nodejs.org/en/download (npm ships with Node.js)"
+
+[[stack]]
+id = "node-api"
+description = "Fastify 5 HTTP API in strict ESM TypeScript: zod schemas (validation, types and OpenAPI from one source), RFC 9457 problem details, deny-by-default bearer auth, helmet headers, rate limiting, pino logs, health endpoint, Vitest inject() tests"
+template = "templates/api"
+default_profile = "minimal-api"
+profiles = ["minimal-api", "microservices"]
+architectures = ["vertical-slice", "service"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "run", "typecheck"], ["npm", "test"], ["npm", "run", "build"]]
+
+[[stack]]
+id = "node-cli"
+description = "Command-line tool in strict ESM TypeScript: built-in util.parseArgs, command registry, documented exit codes, injectable output streams, Vitest unit and subprocess tests"
+template = "templates/cli"
+default_profile = "cli"
+profiles = ["cli"]
+architectures = ["layered-commands"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "run", "typecheck"], ["npm", "test"], ["npm", "run", "build"]]
+
+[[stack]]
+id = "node-worker"
+description = "Queue-driven background worker in strict ESM TypeScript: queue port, handler pipeline (logging, idempotency, retry/dead-letter), graceful SIGTERM shutdown with AbortSignal, health endpoint, Vitest tests"
+template = "templates/worker"
+default_profile = "worker-service"
+profiles = ["worker-service"]
+architectures = ["handler-pipeline"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "run", "typecheck"], ["npm", "test"], ["npm", "run", "build"]]

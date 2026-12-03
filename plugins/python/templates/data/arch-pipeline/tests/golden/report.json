@@ -1,0 +1,37 @@
+{
+  "rejects": [
+    {
+      "line": 5,
+      "reason": "quantity must be positive"
+    },
+    {
+      "line": 6,
+      "reason": "missing sku"
+    },
+    {
+      "line": 7,
+      "reason": "quantity is not an integer"
+    },
+    {
+      "line": 8,
+      "reason": "unit_price must be a non-negative amount with at most 2 decimals"
+    }
+  ],
+  "totals": [
+    {
+      "quantity": 5,
+      "revenue_cents": 250,
+      "sku": "apple"
+    },
+    {
+      "quantity": 4,
+      "revenue_cents": 4000,
+      "sku": "fig"
+    },
+    {
+      "quantity": 2,
+      "revenue_cents": 250,
+      "sku": "pear"
+    }
+  ]
+}

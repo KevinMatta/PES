@@ -1,0 +1,46 @@
+"""Architecture rules for the vertical-slice layout (PES-ARCH-001, PES-ARCH-006).
+
+Each slice under `features/<name>` is self-contained; slices never import each other, and shared
+infrastructure modules never import a slice. Only `main` (the composition root) wires slices.
+Extend these rules instead of weakening them.
+"""
+
+from _archlib import PACKAGE, find_cycle, forbidden_edges, import_graph
+
+FEATURES = f"{PACKAGE}.features"
+SHARED = ("app", "errors", "health", "logging_config", "middleware", "security", "settings")
+
+
+def _slices(graph: dict[str, set[str]]) -> set[str]:
+    return {m.split(".")[2] for m in graph if m.startswith(FEATURES + ".")}
+
+
+def test_slices_do_not_import_each_other() -> None:
+    graph = import_graph()
+    violations: list[str] = []
+    for name in _slices(graph):
+        others = tuple(f"{FEATURES}.{other}" for other in _slices(graph) if other != name)
+        if others:
+            violations += forbidden_edges(graph, f"{FEATURES}.{name}", others)
+
+    assert violations == []
+
+
+def test_slices_do_not_import_the_composition_root_or_app_factory() -> None:
+    graph = import_graph()
+    forbidden = (f"{PACKAGE}.main", f"{PACKAGE}.app")
+
+    assert forbidden_edges(graph, FEATURES, forbidden) == []
+
+
+def test_shared_modules_never_import_a_slice() -> None:
+    graph = import_graph()
+    violations: list[str] = []
+    for shared in SHARED:
+        violations += forbidden_edges(graph, f"{PACKAGE}.{shared}", (FEATURES,))
+
+    assert violations == []
+
+
+def test_no_import_cycles() -> None:
+    assert find_cycle(import_graph()) == []

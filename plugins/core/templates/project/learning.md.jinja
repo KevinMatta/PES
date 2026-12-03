@@ -1,0 +1,31 @@
+# Learning: [[ problem ]]
+
+Date: [[ date ]] · Status: proposal (not a rule yet)
+
+## What went wrong
+[[ problem ]]
+
+## Root cause
+Why did it happen, and why was it not prevented? (not only where)
+
+## Existing standards that relate
+[[ related ]]
+Is the right standard missing, incorrect, incomplete, or simply not enforced?
+
+## Prevention, strongest first (pick the first that is feasible)
+- [ ] Design: change the API/structure/template so the mistake cannot be expressed
+- [ ] Static: lint/analyzer/dependency rule with an error message that tells an agent what to do instead
+- [ ] Test: architecture or regression test
+- [ ] Runtime verification: invariant, assertion or observable proof
+- [ ] Prose: only if it needs judgment and cannot be checked
+
+## Rule evaluation
+- Expected false positives:
+- Run against existing projects (`pes validate`) before making it MANDATORY; start as RECOMMENDED.
+- Fixture for the rule: a passing and a failing example under the plugin's `tests/<check-id>/`.
+
+## Follow-up
+- [ ] Standard created/updated (`standards/...`) and version bumped
+- [ ] Check added to the plugin and `pes standards verify` is green
+- [ ] Skill/docs updated if guidance changed
+- [ ] Released in a new PES version

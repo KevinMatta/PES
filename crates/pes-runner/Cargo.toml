@@ -1,0 +1,25 @@
+[package]
+name = "pes-runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pes-core.workspace = true
+pes-assets.workspace = true
+pes-standards.workspace = true
+pes-plugin.workspace = true
+pes-agents.workspace = true
+regex.workspace = true
+globset.workspace = true
+ignore.workspace = true
+semver.workspace = true
+which.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

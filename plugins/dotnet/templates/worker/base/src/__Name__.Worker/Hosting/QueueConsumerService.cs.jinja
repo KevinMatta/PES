@@ -1,0 +1,78 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Pipeline;
+
+namespace [[ Name ]].Worker.Hosting;
+
+/// <summary>
+/// Receives messages and runs them through the pipeline on <see cref="WorkerOptions.MaxConcurrency"/> parallel loops.
+/// Graceful shutdown: when the host stops, the token cancels; in-flight handlers observe it, their messages go back to the
+/// queue, and this service completes once every loop has drained (the host waits up to <see cref="WorkerOptions.ShutdownTimeout"/>).
+/// </summary>
+public sealed partial class QueueConsumerService(
+    IMessageBroker queue,
+    MessagePipeline pipeline,
+    WorkerHealth health,
+    IOptions<WorkerOptions> options,
+    TimeProvider time,
+    ILogger<QueueConsumerService> logger) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        => Task.WhenAll(Enumerable.Range(0, options.Value.MaxConcurrency).Select(_ => RunLoopAsync(stoppingToken)));
+
+    private async Task RunLoopAsync(CancellationToken stoppingToken)
+    {
+        health.LoopStarted();
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                if (!await TryProcessNextAsync(stoppingToken))
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            health.LoopStopped();
+        }
+    }
+
+    /// <summary>Handles one delivery. Returns false when shutdown was requested.</summary>
+    private async Task<bool> TryProcessNextAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            var message = await queue.ReceiveAsync(stoppingToken);
+            await pipeline.ProcessAsync(message, stoppingToken);
+            health.RecordSuccess();
+            return true;
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            health.RecordFailure();
+            LogQueueFailure(exception, options.Value.ErrorBackoff);
+            return await WaitAsync(options.Value.ErrorBackoff, stoppingToken);
+        }
+    }
+
+    private async Task<bool> WaitAsync(TimeSpan delay, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(delay, time, stoppingToken);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The queue failed; polling again after {Backoff}")]
+    private partial void LogQueueFailure(Exception exception, TimeSpan backoff);
+}

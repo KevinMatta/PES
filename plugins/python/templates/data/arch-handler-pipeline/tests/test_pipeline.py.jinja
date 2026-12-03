@@ -1,0 +1,111 @@
+from [[ name_snake ]].adapters.memory import (
+    InMemoryIdempotencyStore,
+    InMemoryLedger,
+    ListDeadLetterSink,
+)
+from [[ name_snake ]].errors import PermanentError, TransientError
+from [[ name_snake ]].handlers import Handler
+from [[ name_snake ]].handlers.order_created import OrderCreatedHandler
+from [[ name_snake ]].messages import Message
+from [[ name_snake ]].pipeline import HandlerPipeline, Outcome
+from [[ name_snake ]].retry import RetryPolicy
+
+
+class FlakyHandler:
+    """Fails transiently `failures` times, then succeeds."""
+
+    def __init__(self, failures: int) -> None:
+        self.failures = failures
+        self.calls = 0
+
+    def handle(self, message: Message) -> None:
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise TransientError("timeout")
+
+
+class BrokenHandler:
+    def handle(self, message: Message) -> None:
+        raise PermanentError("bad payload")
+
+
+def order(message_id: str = "m1", **overrides: str) -> Message:
+    payload = {"order_id": "o-1", "quantity": "2", "unit_price_cents": "150", **overrides}
+    return Message(id=message_id, type="order.created", payload=payload)
+
+
+def make_pipeline(
+    handler: Handler, sleeps: list[float] | None = None
+) -> tuple[HandlerPipeline, InMemoryIdempotencyStore, ListDeadLetterSink]:
+    store, dead = InMemoryIdempotencyStore(), ListDeadLetterSink()
+    recorder = sleeps if sleeps is not None else []
+    retry = RetryPolicy(max_attempts=3, base_delay=0.5, sleep=recorder.append)
+    return HandlerPipeline({"order.created": handler}, store, dead, retry), store, dead
+
+
+def test_valid_message_is_processed_and_recorded() -> None:
+    ledger = InMemoryLedger()
+    pipeline, _, dead = make_pipeline(OrderCreatedHandler(ledger))
+
+    assert pipeline.process(order()) == Outcome.PROCESSED
+    assert ledger.entries == {"o-1": 300}
+    assert dead.items == []
+
+
+def test_duplicate_message_is_not_handled_twice() -> None:
+    handler = FlakyHandler(failures=0)
+    pipeline, _, _ = make_pipeline(handler)
+
+    assert pipeline.process(order()) == Outcome.PROCESSED
+    assert pipeline.process(order()) == Outcome.DUPLICATE
+    assert handler.calls == 1
+
+
+def test_transient_failures_are_retried_with_exponential_backoff() -> None:
+    sleeps: list[float] = []
+    handler = FlakyHandler(failures=2)
+    pipeline, _, dead = make_pipeline(handler, sleeps)
+
+    assert pipeline.process(order()) == Outcome.PROCESSED
+    assert handler.calls == 3
+    assert sleeps == [0.5, 1.0]
+    assert dead.items == []
+
+
+def test_exhausted_retries_dead_letter_the_message() -> None:
+    sleeps: list[float] = []
+    pipeline, store, dead = make_pipeline(FlakyHandler(failures=99), sleeps)
+
+    assert pipeline.process(order()) == Outcome.DEAD_LETTERED
+    assert [reason for _, reason in dead.items] == ["retries exhausted"]
+    assert sleeps == [0.5, 1.0]
+    assert store.seen("m1")
+
+
+def test_permanent_error_is_dead_lettered_without_retry() -> None:
+    sleeps: list[float] = []
+    pipeline, _, dead = make_pipeline(BrokenHandler(), sleeps)
+
+    assert pipeline.process(order()) == Outcome.DEAD_LETTERED
+    assert [reason for _, reason in dead.items] == ["bad payload"]
+    assert sleeps == []
+
+
+def test_unknown_message_type_is_dead_lettered() -> None:
+    pipeline, _, dead = make_pipeline(FlakyHandler(0))
+
+    outcome = pipeline.process(Message(id="x", type="mystery", payload={}))
+
+    assert outcome == Outcome.DEAD_LETTERED
+    assert "no handler" in dead.items[0][1]
+
+
+def test_invalid_payload_is_rejected_by_the_handler() -> None:
+    ledger = InMemoryLedger()
+    pipeline, _, dead = make_pipeline(OrderCreatedHandler(ledger))
+
+    assert pipeline.process(order(quantity="-1")) == Outcome.DEAD_LETTERED
+    assert pipeline.process(order("m2", quantity="many")) == Outcome.DEAD_LETTERED
+    assert pipeline.process(order("m3", order_id=" ")) == Outcome.DEAD_LETTERED
+    assert ledger.entries == {}
+    assert len(dead.items) == 3

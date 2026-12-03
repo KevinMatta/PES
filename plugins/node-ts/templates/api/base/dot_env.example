@@ -1,0 +1,8 @@
+# Copy to .env (never commit .env). The service reads process.env only in src/main.ts.
+HOST=127.0.0.1
+PORT=3000
+LOG_LEVEL=info
+# Comma-separated bearer tokens accepted by the service. Empty = every protected route answers 401.
+API_TOKENS=
+RATE_LIMIT_MAX=100
+RATE_LIMIT_WINDOW_MS=60000

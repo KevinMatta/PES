@@ -1,0 +1,8 @@
+id = "core"
+name = "PES core"
+version = "0.1.0"
+kind = "core"
+languages = []
+tags = ["core"]
+
+# Checks that apply to every PES project, independent of ecosystem. Runs at the project root.

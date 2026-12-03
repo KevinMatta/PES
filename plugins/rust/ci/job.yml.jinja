@@ -1,0 +1,23 @@
+  [[ stack ]]:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: [[ part_dir ]]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: [[ part_dir ]]
+      - name: Format check
+        run: cargo fmt --check
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Vulnerable dependencies
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit

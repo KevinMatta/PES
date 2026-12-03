@@ -1,0 +1,20 @@
+namespace [[ Name ]].Worker.Hosting;
+
+/// <summary>Shared state the consumer loops update and the health check reads.</summary>
+public sealed class WorkerHealth
+{
+    private int _runningLoops;
+    private int _consecutiveFailures;
+
+    public int RunningLoops => Volatile.Read(ref _runningLoops);
+
+    public int ConsecutiveFailures => Volatile.Read(ref _consecutiveFailures);
+
+    internal void LoopStarted() => Interlocked.Increment(ref _runningLoops);
+
+    internal void LoopStopped() => Interlocked.Decrement(ref _runningLoops);
+
+    internal void RecordSuccess() => Interlocked.Exchange(ref _consecutiveFailures, 0);
+
+    internal void RecordFailure() => Interlocked.Increment(ref _consecutiveFailures);
+}

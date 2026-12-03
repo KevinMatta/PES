@@ -1,0 +1,29 @@
+  [[ stack ]]:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: [[ part_dir ]]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: [[ part_dir ]]/global.json
+      - name: Restore (locked)
+        run: dotnet restore --locked-mode
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore
+      - name: Format check
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Test
+        run: dotnet test --no-build
+      - name: Vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerabilities.log
+          if grep -q "has the following vulnerable packages" vulnerabilities.log; then
+            echo "Vulnerable packages found: update them in Directory.Packages.props"
+            exit 1
+          fi
+[%- if architecture == "service" %]
+      - name: Container image builds
+        run: docker build --tag [[ name_kebab ]]:ci .
+[%- endif %]

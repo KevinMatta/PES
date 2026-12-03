@@ -1,0 +1,8 @@
+namespace [[ Name ]].Worker.Abstractions;
+
+/// <summary>Where the sample handler records its result. Replace with a real store (database, API client).</summary>
+public interface IItemLedger
+{
+    /// <summary>Records the item as processed. Recording the same item twice must not change the outcome.</summary>
+    ValueTask RecordAsync(string itemId, CancellationToken cancellationToken);
+}

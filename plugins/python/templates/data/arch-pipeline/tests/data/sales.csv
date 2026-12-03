@@ -1,0 +1,9 @@
+sku,quantity,unit_price
+apple,3,0.50
+pear,2,1.25
+apple,2,0.50
+kiwi,0,2.00
+,1,1.00
+pear,x,1.25
+plum,1,1.999
+fig,4,10

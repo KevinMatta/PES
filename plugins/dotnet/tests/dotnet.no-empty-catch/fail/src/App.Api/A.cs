@@ -1,0 +1,2 @@
+try { Run(); }
+catch (Exception) { }

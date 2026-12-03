@@ -1,0 +1,209 @@
+# Checks for the infra plugin. Globs are relative to the part directory; they find Dockerfiles, compose files, k8s manifests and workflows wherever they sit.
+# Checks marked profiles = ["microservices"] require a file to exist (presence rules); the others only forbid constructs.
+
+[[check]]
+id = "infra.dockerfile-no-latest"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "A Dockerfile FROM uses the floating `:latest` tag, so builds are not reproducible."
+fix = "Pin the base image to an exact tag or an @sha256 digest."
+kind = "forbid_pattern"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?i)^\s*FROM\s+(--\S+\s+)*\S+:latest(\s|$)'
+
+[[check]]
+id = "infra.dockerfile-pinned-base"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "A Dockerfile FROM has neither a tag nor a digest (an untagged image means :latest)."
+fix = "Add an exact tag or @sha256 digest. Do not reference earlier stages with FROM <stage>; use COPY --from=<stage>."
+kind = "forbid_pattern"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?i)^\s*FROM\s+(--\S+\s+)*([^s\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|s[^c\s:@][^\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|sc[^r\s:@][^\s:@][^\s:@][^\s:@][^\s:@]|scr[^a\s:@][^\s:@][^\s:@][^\s:@]|scra[^t\s:@][^\s:@][^\s:@]|scrat[^c\s:@][^\s:@]|scratc[^h\s:@]|[^\s:@]{1,6}|[^\s:@]{8,})(\s|$)'
+
+[[check]]
+id = "infra.dockerfile-user"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile never switches to an unprivileged user."
+fix = "Add `USER <numeric uid>` (for example USER 65532:65532) in the final stage, or record an exception if the project ships no image."
+kind = "file_contains"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?im)^USER\s+\S+'
+
+[[check]]
+id = "infra.dockerfile-no-root"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "The Dockerfile runs as root."
+fix = "Replace `USER root` (or `USER 0`) with an unprivileged numeric user; do privileged steps only in a build stage."
+kind = "forbid_pattern"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?i)^\s*USER\s+(root|0)(\s|:|$)'
+
+[[check]]
+id = "infra.dockerfile-healthcheck"
+standard = "PES-DEP-005"
+phase = "fast"
+profiles = ["microservices"]
+message = "The Dockerfile has no HEALTHCHECK."
+fix = "Add HEALTHCHECK with a command the image can run (the app's own probe; minimal images have no curl), or record an exception when the orchestrator probes instead."
+kind = "file_contains"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?m)^HEALTHCHECK\s+(CMD|--\S+)'
+
+[[check]]
+id = "infra.dockerfile-no-secrets"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "A Dockerfile ENV or ARG carries a secret; it stays readable in the image history."
+fix = "Remove it. Pass secrets at runtime (orchestrator secret, environment at deploy time) or at build time with `RUN --mount=type=secret,id=...`."
+kind = "forbid_pattern"
+glob = "**/{Dockerfile,Dockerfile.*,*.Dockerfile}"
+pattern = '(?i)^\s*(ENV|ARG)\s+\w*(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|CREDENTIAL)\w*\s*(=|\s|$)'
+
+[[check]]
+id = "infra.k8s-image-pinned"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "A Kubernetes manifest uses an untagged or `:latest` image."
+fix = "Reference the image by an exact tag or @sha256 digest."
+kind = "forbid_pattern"
+glob = "**/k8s/**/*.{yaml,yml}"
+pattern = '''(?i)^\s*-?\s*image:\s*['"]?([^\s:@'"]+|[^\s'"]+:latest)['"]?\s*(#.*)?$'''
+
+[[check]]
+id = "infra.compose-image-pinned"
+standard = "PES-DEP-005"
+phase = "fast"
+message = "A compose file uses an untagged or `:latest` image."
+fix = "Reference the image by an exact tag or @sha256 digest."
+kind = "forbid_pattern"
+glob = "**/{docker-compose,compose}*.{yml,yaml}"
+pattern = '''(?i)^\s*-?\s*image:\s*['"]?([^\s:@'"]+|[^\s'"]+:latest)['"]?\s*(#.*)?$'''
+
+[[check]]
+id = "infra.k8s-no-privileged"
+standard = "PES-SEC-010"
+phase = "fast"
+message = "A Kubernetes manifest grants privileged access (privileged, host namespaces, allowPrivilegeEscalation: true or hostPath)."
+fix = "Remove it. Run unprivileged with `securityContext: {privileged: false, allowPrivilegeEscalation: false}` and use emptyDir, PVCs or ConfigMaps instead of hostPath."
+kind = "forbid_pattern"
+glob = "**/k8s/**/*.{yaml,yml}"
+pattern = '(?i)^\s*(privileged|hostNetwork|hostPID|hostIPC|allowPrivilegeEscalation):\s*true\b|^\s*hostPath:'
+
+[[check]]
+id = "infra.k8s-no-root-writable"
+standard = "PES-SEC-010"
+phase = "fast"
+message = "A Kubernetes manifest runs as root or leaves the root filesystem writable."
+fix = "Set runAsNonRoot: true, a non-zero runAsUser and readOnlyRootFilesystem: true; mount an emptyDir where the app must write."
+kind = "forbid_pattern"
+glob = "**/k8s/**/*.{yaml,yml}"
+pattern = '(?i)^\s*(runAsNonRoot|readOnlyRootFilesystem):\s*false\b|^\s*runAsUser:\s*0\s*(#.*)?$'
+
+[[check]]
+id = "infra.k8s-run-as-non-root"
+standard = "PES-SEC-010"
+phase = "fast"
+profiles = ["microservices"]
+message = "A workload manifest does not set runAsNonRoot: true."
+fix = "Add `securityContext: {runAsNonRoot: true, runAsUser: <non-zero uid>}` at pod or container level."
+kind = "file_contains"
+glob = "**/k8s/**/*{deployment,statefulset,daemonset,cronjob}*.{yaml,yml}"
+pattern = 'runAsNonRoot:\s*true'
+
+[[check]]
+id = "infra.k8s-read-only-root"
+standard = "PES-SEC-010"
+phase = "fast"
+profiles = ["microservices"]
+message = "A workload manifest does not set readOnlyRootFilesystem: true."
+fix = "Add `readOnlyRootFilesystem: true` to the container securityContext and mount an emptyDir for writable paths such as /tmp."
+kind = "file_contains"
+glob = "**/k8s/**/*{deployment,statefulset,daemonset,cronjob}*.{yaml,yml}"
+pattern = 'readOnlyRootFilesystem:\s*true'
+
+[[check]]
+id = "infra.k8s-no-privilege-escalation"
+standard = "PES-SEC-010"
+phase = "fast"
+profiles = ["microservices"]
+message = "A workload manifest does not set allowPrivilegeEscalation: false."
+fix = "Add `allowPrivilegeEscalation: false` (and `capabilities: {drop: [ALL]}`) to the container securityContext."
+kind = "file_contains"
+glob = "**/k8s/**/*{deployment,statefulset,daemonset,cronjob}*.{yaml,yml}"
+pattern = 'allowPrivilegeEscalation:\s*false'
+
+[[check]]
+id = "infra.k8s-resources"
+standard = "PES-SEC-010"
+phase = "fast"
+profiles = ["microservices"]
+message = "A workload manifest has no resource requests and limits, so one pod can starve the node."
+fix = "Add `resources: {requests: {cpu, memory}, limits: {cpu, memory}}` to every container."
+kind = "file_contains"
+glob = "**/k8s/**/*{deployment,statefulset,daemonset,cronjob}*.{yaml,yml}"
+pattern = '(?s)(requests:.*limits:|limits:.*requests:)'
+
+[[check]]
+id = "infra.k8s-probes"
+standard = "PES-OBS-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "A workload manifest lacks a liveness or readiness probe."
+fix = "Add livenessProbe and readinessProbe (and a startupProbe for slow starts) pointing at the service's health endpoint."
+kind = "file_contains"
+glob = "**/k8s/**/*{deployment,statefulset,daemonset,cronjob}*.{yaml,yml}"
+pattern = '(?s)(livenessProbe:.*readinessProbe:|readinessProbe:.*livenessProbe:)'
+
+[[check]]
+id = "infra.k8s-no-http-only-ingress"
+standard = "PES-SEC-007"
+phase = "fast"
+message = "An Ingress disables the HTTPS redirect or allows plain HTTP."
+fix = "Terminate TLS on the Ingress (`spec.tls`) and keep the HTTPS redirect enabled; remove the ssl-redirect: false / allow-http: true annotation."
+kind = "forbid_pattern"
+glob = "**/k8s/**/*.{yaml,yml}"
+pattern = '''(?i)ssl-redirect:\s*['"]?false|ingress\.allow-http:\s*['"]?true'''
+
+[[check]]
+id = "infra.compose-hardening"
+standard = "PES-SEC-010"
+phase = "fast"
+message = "A compose service is privileged, uses host networking/PID, or mounts the Docker socket."
+fix = "Remove it; use cap_drop: [ALL], security_opt no-new-privileges and explicit port mappings instead."
+kind = "forbid_pattern"
+glob = "**/{docker-compose,compose}*.{yml,yaml}"
+pattern = '''(?i)^\s*(privileged:\s*true|network_mode:\s*['\"]?host|pid:\s*['\"]?host)|/var/run/docker\.sock'''
+
+[[check]]
+id = "infra.workflow-permissions"
+standard = "PES-SEC-010"
+phase = "fast"
+message = "A GitHub workflow does not declare `permissions:`, so it runs with the repository default token scope."
+fix = "Add a top-level `permissions:` block (usually `contents: read`) and widen it per job only where needed."
+kind = "file_contains"
+glob = "**/.github/workflows/*.{yml,yaml}"
+pattern = '(?m)^\s*permissions:'
+
+[[check]]
+id = "infra.workflow-no-write-all"
+standard = "PES-SEC-010"
+phase = "fast"
+message = "A GitHub workflow grants `permissions: write-all`."
+fix = "List only the scopes the job needs, for example `contents: read` and `pull-requests: write`."
+kind = "forbid_pattern"
+glob = "**/.github/workflows/*.{yml,yaml}"
+pattern = '(?i)^\s*permissions:\s*write-all'
+
+[[check]]
+id = "infra.workflow-pinned-actions"
+standard = "PES-DEP-001"
+phase = "fast"
+message = "A third-party GitHub Action is not pinned to a full commit SHA (a tag or branch can be moved by its owner)."
+fix = "Replace `uses: owner/action@vX` with `uses: owner/action@<40-character commit SHA> # vX`. Actions under actions/ and github/ may use version tags."
+kind = "forbid_pattern"
+glob = "**/.github/workflows/*.{yml,yaml}"
+pattern = '''(?i)^\s*(-\s+)?uses:\s*['"]?(?:[^/\s'"@:.][^/\s'"@:]{0,4}|[^/\s'"@:.][^/\s'"@:]{7,}|[^/\s'"@:.g][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:]|g[^/\s'"@:i][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:]|gi[^/\s'"@:t][^/\s'"@:][^/\s'"@:][^/\s'"@:]|git[^/\s'"@:h][^/\s'"@:][^/\s'"@:]|gith[^/\s'"@:u][^/\s'"@:]|githu[^/\s'"@:b]|[^/\s'"@:.a][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:]|a[^/\s'"@:c][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:]|ac[^/\s'"@:t][^/\s'"@:][^/\s'"@:][^/\s'"@:][^/\s'"@:]|act[^/\s'"@:i][^/\s'"@:][^/\s'"@:][^/\s'"@:]|acti[^/\s'"@:o][^/\s'"@:][^/\s'"@:]|actio[^/\s'"@:n][^/\s'"@:]|action[^/\s'"@:s])/[^@\s'"]+@(?:[^\s#'"]*[^0-9a-fA-F\s#'"][^\s#'"]*|[0-9a-fA-F]{1,39}(?:[\s#'"]|$)|[0-9a-fA-F]{41,})'''

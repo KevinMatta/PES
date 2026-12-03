@@ -1,0 +1,28 @@
+id = "angular"
+name = "Angular"
+version = "0.1.0"
+kind = "frontend"
+languages = ["typescript"]
+tags = ["angular", "frontend"]
+detect = ["**/angular.json"]
+
+[[tool]]
+name = "node"
+min_major = 22
+purpose = "Angular 22 CLI, build, unit tests (Vitest) and ESLint; requires Node ^22.22.3 or ^24.15.0"
+install_hint = "https://nodejs.org/en/download"
+
+[[tool]]
+name = "npm"
+purpose = "dependency install (lockfile), scripts, npm audit"
+install_hint = "https://nodejs.org/en/download (npm ships with Node.js)"
+
+[[stack]]
+id = "angular"
+description = "Angular 22 standalone, zoneless SPA with signals and OnPush: feature folders, typed API service, global HTTP error interceptor, typed reactive form, strict ESLint (angular-eslint), Prettier, Vitest tests and bundle budgets"
+template = "templates/app"
+default_profile = "frontend-app"
+profiles = ["frontend-app", "fullstack"]
+architectures = ["feature-folders"]
+setup = [["npm", "install"]]
+verify = [["npm", "run", "lint"], ["npm", "run", "format:check"], ["npm", "test"], ["npm", "run", "build"]]

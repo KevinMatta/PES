@@ -1,0 +1,1 @@
+'vitest/expect-expect': 'error',

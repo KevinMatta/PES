@@ -1,0 +1,26 @@
+# Observability profiles: how much telemetry a project carries. Chosen per project
+# (`pes create --observability <id>`); small apps are not forced into full infrastructure.
+
+[[observability]]
+id = "development"
+description = "Local development: readable structured logs, health endpoint, no telemetry backend"
+include_standards = []
+guidance = "Log with the structured logger (never print). No exporters or monitoring services are required."
+
+[[observability]]
+id = "production"
+description = "Production service: traces and metrics exported via OpenTelemetry, error monitoring, correlation ids"
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-OBS-005", "PES-OBS-002"]
+guidance = "Emit traces and metrics through OpenTelemetry, propagate correlation ids, report unhandled errors to the error-monitoring tool of record, and expose liveness/readiness."
+
+[[observability]]
+id = "high-performance"
+description = "Latency/throughput-sensitive: production telemetry plus performance budgets and measured optimization"
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-OBS-005", "PES-OBS-002", "PES-PERF-005", "PES-PERF-007", "PES-TEST-010"]
+guidance = "Keep telemetry cheap (sampling, low-cardinality metrics). Every optimization needs a before/after measurement; performance tests guard the budgets."
+
+[[observability]]
+id = "high-reliability"
+description = "Failure-intolerant: production telemetry plus idempotency, backward-compatible contracts and resilience tests"
+include_standards = ["PES-OBS-003", "PES-OBS-004", "PES-OBS-005", "PES-OBS-002", "PES-API-007", "PES-API-008", "PES-TEST-005", "PES-TEST-010"]
+guidance = "Alert on SLO burn, make unsafe operations idempotent, keep contracts backward compatible, and exercise failure modes (timeouts, retries, partial outages) in tests."
