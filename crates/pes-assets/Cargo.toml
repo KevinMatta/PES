@@ -8,6 +8,10 @@ license.workspace = true
 pes-core.workspace = true
 include_dir.workspace = true
 walkdir.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

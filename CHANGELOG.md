@@ -10,3 +10,4 @@
 - `pes skills list|install`: third-party skills pinned by commit (frontend design skills, Cloudflare security audit), fetched on demand with their licenses.
 - The bundle normalizes CRLF to LF; `.gitattributes` forces LF (Windows checkouts with `autocrlf`).
 - Docs: `docs/HOW_IT_WORKS.md`.
+- Packs: private content directories (`PES_PACKS`, `~/.pes/packs/`) layered on the catalogue; add-only, `pes info packs`.

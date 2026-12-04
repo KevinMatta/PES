@@ -162,3 +162,12 @@ Write in English (content is consumed by agents across tools). Be concrete. No f
 - Environment: Windows 11, bash available. Installed: rust 1.97, dotnet 10, node 24 + npm 11, pnpm, bun, python 3.14 + uv 0.12, docker 29 (daemon may not be running). Not installed: go, java, flutter, terraform.
 - Budget: another set of agents works in parallel and rate limits are shared. Keep verification runs to what is needed (one full `pes create --verify` per stack plus one deliberate violation), do not loop on cosmetic issues, and stop when green.
 - Final report must list: files, verification commands with outcomes, standards ids covered, and anything unverified.
+
+## 9. Packs: private content kept outside this repository
+
+A pack is a directory shaped like this repository (`standards/`, `profiles/`, `plugins/`, `skills/`, `instructions/`, `evals/`, plus an optional `pack.toml` with `name` and `description`). PES loads it on top of the catalogue, so an organisation or a person can add profiles, standards, plugins and skills without committing them here.
+
+- Where packs are read from: every entry of the `PES_PACKS` environment variable (platform path-list syntax), then each sub-directory of `~/.pes/packs/`.
+- A pack can **add** files but never **replace** one of the catalogue (an attempt fails with an explicit error), so it cannot silently weaken a standard. The one exception is `skills/external.toml`, whose entries are appended.
+- `pes info packs` shows what is loaded. A project adopted with a pack profile needs that pack present to validate.
+- Typical use: a profile that selects only some categories of standards, extra checks in a plugin of its own, and third-party or internal skills listed in `skills/external.toml`.

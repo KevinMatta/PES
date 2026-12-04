@@ -12,7 +12,7 @@ pub struct App {
 
 impl App {
     pub fn load() -> Result<Self> {
-        let bundle = Bundle::load()?;
+        let bundle = Bundle::load_with_packs()?;
         let registry = Registry::from_bundle(&bundle)?;
         let plugins = Plugins::load_all(&bundle)?;
         Ok(App { bundle, registry, plugins })
