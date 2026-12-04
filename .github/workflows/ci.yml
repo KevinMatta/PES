@@ -38,6 +38,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         stack: [dotnet-api, dotnet-worker, dotnet-cli, angular, react, vue, svelte, dotnet-angular, node-api, node-cli, node-worker, python-service, python-cli, python-data, rust-cli, rust-service, rust-worker, infra-baseline]
+        exclude:
+          # GitHub macOS runners ship without Docker; infra-baseline verifies with `docker compose config`.
+          - os: macos-latest
+            stack: infra-baseline
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

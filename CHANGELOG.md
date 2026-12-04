@@ -7,3 +7,6 @@
 - Plugins: core, dotnet (api, worker, cli), angular, react, vue, svelte, node-ts (api, cli, worker), python (service, cli, data), rust (cli, service, worker), infra (baseline). 18 stacks plus the `dotnet-angular` composite.
 - Generator: the architecture overlay now follows the profile's architecture when the stack offers it (explicit `--architecture` still wins).
 - Not included (toolchains not available to verify generated builds): Go, Java, Flutter, React Native, Terraform.
+- `pes skills list|install`: third-party skills pinned by commit (frontend design skills, Cloudflare security audit), fetched on demand with their licenses.
+- The bundle normalizes CRLF to LF; `.gitattributes` forces LF (Windows checkouts with `autocrlf`).
+- Docs: `docs/HOW_IT_WORKS.md`.
