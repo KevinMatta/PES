@@ -417,6 +417,8 @@ version = "0.1.0"
 dependencies = [
  "include_dir",
  "pes-core",
+ "tempfile",
+ "toml",
  "walkdir",
 ]
 

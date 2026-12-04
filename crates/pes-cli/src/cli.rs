@@ -189,7 +189,7 @@ pub enum StandardsAction {
 
 #[derive(Args)]
 pub struct InfoArgs {
-    /// profiles | stacks | plugins | agents (default: overview)
+    /// profiles | stacks | plugins | agents | packs (default: overview)
     pub topic: Option<String>,
 }
 

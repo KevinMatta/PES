@@ -54,12 +54,20 @@ pub fn run(app: &App, a: InfoArgs) -> Result<i32> {
                 }
             }
         }
+        Some("packs") => {
+            if app.bundle.packs().is_empty() {
+                println!("no packs loaded (set PES_PACKS or add directories under ~/.pes/packs/)");
+            }
+            for p in app.bundle.packs() {
+                println!("{} ({} files) {}\n    {}", p.name, p.files, p.path, p.description);
+            }
+        }
         Some("agents") => {
             for a in pes_agents::KNOWN_AGENTS {
                 println!("{a}");
             }
         }
-        Some(other) => bail!("unknown topic '{other}' (profiles, stacks, plugins, agents)"),
+        Some(other) => bail!("unknown topic '{other}' (profiles, stacks, plugins, agents, packs)"),
     }
     Ok(0)
 }
