@@ -9,6 +9,11 @@ pes-core.workspace = true
 pes-assets.workspace = true
 pes-standards.workspace = true
 pes-plugin.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

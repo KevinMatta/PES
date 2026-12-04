@@ -6,6 +6,8 @@
 //! `AGENTS.md` is the portable base; everything else is a thin adapter over it.
 //! Generated files are deterministic so `pes validate` can prove they are in sync.
 
+pub mod external;
+
 use pes_assets::Bundle;
 use pes_core::{Level, Profile, ProjectConfig, Result};
 use pes_plugin::{active_standards, Plugins};
@@ -51,13 +53,7 @@ pub fn expected_files(input: &AgentInput) -> Result<BTreeMap<String, Vec<u8>>> {
 
     // Skills: `.agents/skills` is the vendor-neutral location (Codex, Cursor, OpenCode);
     // Claude Code reads `.claude/skills`.
-    let mut skill_dirs: Vec<&str> = Vec::new();
-    if agents.iter().any(|a| a != "claude") || agents.is_empty() {
-        skill_dirs.push(".agents/skills");
-    }
-    if wants("claude") {
-        skill_dirs.push(".claude/skills");
-    }
+    let skill_dirs = skill_dirs(agents);
     for name in &input.profile.agent_context {
         let prefix = format!("skills/{name}/");
         for (path, bytes) in input.bundle.files_under(&prefix) {
@@ -175,4 +171,17 @@ fn skill_description(bundle: &Bundle, name: &str) -> String {
         return String::from("(missing skill)");
     };
     text.lines().find_map(|l| l.strip_prefix("description:")).map(|d| d.trim().trim_matches('"').to_string()).unwrap_or_default()
+}
+
+/// Where skills live for the configured agents: `.agents/skills` is the vendor-neutral location
+/// (Codex, Cursor, OpenCode); Claude Code reads `.claude/skills`.
+pub fn skill_dirs(agents: &[String]) -> Vec<&'static str> {
+    let mut dirs = Vec::new();
+    if agents.iter().any(|a| a != "claude") || agents.is_empty() {
+        dirs.push(".agents/skills");
+    }
+    if agents.iter().any(|a| a == "claude") {
+        dirs.push(".claude/skills");
+    }
+    dirs
 }

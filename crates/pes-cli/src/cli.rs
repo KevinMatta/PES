@@ -40,6 +40,8 @@ pub enum Command {
     Adopt(AdoptArgs),
     /// Regenerate agent instruction files from the canonical sources
     Sync(SyncArgs),
+    /// Recommended third-party skills (frontend design, Cloudflare security audit): list and install pinned versions
+    Skills(SkillsArgs),
     /// Build task context: relevant files, contracts, tests and standards
     Context(ContextArgs),
     /// Pre-integration quality gate: full validation by stage plus diff review
@@ -477,3 +479,28 @@ pub enum WorkspaceAction {
 
 #[derive(Args)]
 pub struct McpArgs {}
+
+#[derive(Args)]
+pub struct SkillsArgs {
+    #[command(subcommand)]
+    pub action: SkillsAction,
+}
+
+#[derive(Subcommand)]
+pub enum SkillsAction {
+    /// Third-party skills PES recommends for the project, with install status
+    List {
+        #[arg(long, default_value = ".")]
+        path: PathBuf,
+    },
+    /// Fetch the pinned third-party skills for the project's ecosystems (needs git and network)
+    Install {
+        /// Only this skill id (default: every applicable skill)
+        id: Option<String>,
+        #[arg(long, default_value = ".")]
+        path: PathBuf,
+        /// Replace a skill directory that PES did not install
+        #[arg(long)]
+        force: bool,
+    },
+}

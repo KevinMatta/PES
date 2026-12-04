@@ -35,6 +35,7 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 | `pes prompt "<task>"` | Cache-friendly layered prompt (static, semi-static, dynamic, task) with a stable-prefix hash. |
 | `pes workspace init\|status\|affected\|task\|validate` | Multi-repository work: dependency order, affected repos, cross-repo tasks, git worktrees. |
 | `pes adopt [--baseline]` | Put an existing repository under PES; record existing failures as tracked exceptions. |
+| `pes skills list|install` | Recommended third-party skills (frontend design, Cloudflare security audit), pinned by commit, installed on demand. |
 | `pes mcp` | Read-only MCP server (stdio) exposing the same commands as tools. |
 | `pes metrics record\|report` | Record and summarise tokens, cost, retries, interventions — only what you provide, never estimated. |
 
@@ -48,7 +49,7 @@ profiles/      project profiles and composite stacks
 skills/        portable Agent Skills (SKILL.md)
 instructions/  canonical protocol fragments rendered into AGENTS.md
 evals/         reference tasks for agent evaluation
-docs/          DESIGN.md, RESEARCH.md, GOVERNANCE.md, CONTENT_GUIDE.md, adr/
+docs/          HOW_IT_WORKS.md, DESIGN.md, RESEARCH.md, GOVERNANCE.md, CONTENT_GUIDE.md, adr/
 ```
 Content is embedded in the binary; set `PES_HOME=<checkout>` to read it from disk while authoring.
 
