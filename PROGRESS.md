@@ -23,7 +23,7 @@ Decisión del usuario: construir todo, en secuencia (no MVP).
 - `pes adopt --baseline` sobre un proyecto Angular real; evals: las 5 tareas se preparan y puntúan como deben.
 
 ## No verificado todavía
-- CI en GitHub (`KevinMatta/PES`, privado): primera ejecución real. Job `rust` (fmt, clippy, tests, `standards verify`) en Ubuntu/macOS/Windows y matriz 3 SO × 18 stacks: 54 de 57 jobs pasaron; los 3 fallos (carrera en un test del worker .NET en Linux/Windows; `infra-baseline` en macOS sin Docker) están corregidos en el commit siguiente, pendiente de re-ejecución.
+- CI en GitHub (`KevinMatta/PES`, privado): 56 de 56 jobs en verde (run 47257758763): job `rust` (fmt, clippy, tests, `standards verify`) en Ubuntu/macOS/Windows y los proyectos generados en 3 SO × 18 stacks (`infra-baseline` excluido en macOS por falta de Docker en el runner). La primera ejecución encontró y corrigió una carrera en un test del worker .NET y el problema CRLF en Windows.
 - Ningún agente real ha resuelto una tarea de `pes eval`; solo se probó `prepare/score`.
 - Rutas por agente: `.cursor/rules/*.mdc` confirmado en docs de Cursor; `.github/copilot-instructions.md`, OpenCode y `.agents/skills` vienen de fuentes de comunidad.
 - MCP: implementado contra el handshake 2025 y tolerante a modo sin estado; sin test de conformidad con la revisión 2026-07-28.
