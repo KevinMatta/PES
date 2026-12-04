@@ -1,6 +1,6 @@
 # PES — Progreso
 
-Última actualización: 2026-12-03. Requisitos: `context.md`. Diseño: `docs/DESIGN.md`, `docs/adr/`. Guía de contenido: `docs/CONTENT_GUIDE.md`. Gobernanza: `docs/GOVERNANCE.md`. Investigación: `docs/RESEARCH.md`.
+Última actualización: 2026-12-04. Requisitos: `context.md`. Diseño: `docs/DESIGN.md`, `docs/adr/`. Guía de contenido: `docs/CONTENT_GUIDE.md`. Gobernanza: `docs/GOVERNANCE.md`. Investigación: `docs/RESEARCH.md`.
 Decisión del usuario: construir todo, en secuencia (no MVP).
 
 ## Estado: fases 0–5 completas para los ecosistemas con toolchain disponible
@@ -23,7 +23,7 @@ Decisión del usuario: construir todo, en secuencia (no MVP).
 - `pes adopt --baseline` sobre un proyecto Angular real; evals: las 5 tareas se preparan y puntúan como deben.
 
 ## No verificado todavía
-- Linux y macOS: `.github/workflows/ci.yml` (matriz de 3 SO × 18 stacks) está escrito pero no se ha ejecutado; el repo no tiene commits ni remoto.
+- CI en GitHub (`KevinMatta/PES`, privado): primera ejecución real. Job `rust` (fmt, clippy, tests, `standards verify`) en Ubuntu/macOS/Windows y matriz 3 SO × 18 stacks: 54 de 57 jobs pasaron; los 3 fallos (carrera en un test del worker .NET en Linux/Windows; `infra-baseline` en macOS sin Docker) están corregidos en el commit siguiente, pendiente de re-ejecución.
 - Ningún agente real ha resuelto una tarea de `pes eval`; solo se probó `prepare/score`.
 - Rutas por agente: `.cursor/rules/*.mdc` confirmado en docs de Cursor; `.github/copilot-instructions.md`, OpenCode y `.agents/skills` vienen de fuentes de comunidad.
 - MCP: implementado contra el handshake 2025 y tolerante a modo sin estado; sin test de conformidad con la revisión 2026-07-28.
@@ -38,12 +38,13 @@ Decisión del usuario: construir todo, en secuencia (no MVP).
 - Detección de secretos propia (patrones de alta señal): no sustituye a un escáner dedicado en CI.
 - El CI generado no ejecuta `pes validate` hasta que `pes` esté publicado (hoy ejecuta las puertas nativas del ecosistema).
 - Mapa de repo: C#, TypeScript, Rust.
-- `cargo-audit` no está instalado aquí: PES-SEC-011 queda como omitido (skipped) en los proyectos Rust.
 
-## Pendiente por falta de toolchain para verificar el build generado
-Go, Java, Flutter, React Native y Terraform no se implementaron: sin su toolchain no se puede demostrar que el proyecto generado compila. Añadirlos es crear `plugins/<id>/` (sin cambios de motor).
+## Pendiente
+- **Go** (decidido: go-service, go-cli, go-worker; stdlib primero): Go 1.27.4 instalado en `~\tools\go` (no está en PATH). El plugin `plugins/go` está a ~40% (plantillas de cli y service, falta `checks.toml`, el worker y la verificación) y no está en git; el worker se cortó por límite de uso.
+- **Terraform**: cuando toque DevOps.
+- **Móvil**: sin Flutter, React Native ni Java. Nativo de alto rendimiento: Swift para iOS (requiere macOS para verificar) y Rust o Kotlin nativo para Android (requiere SDK de Android).
 
 ## Cómo continuar
 1. `PES_HOME=<repo>` permite editar estándares/plugins sin recompilar. `pes standards verify` tras cada cambio.
 2. Nuevo ecosistema: `plugins/<id>/` según `docs/CONTENT_GUIDE.md`; probar con `pes create --stack <id> --verify`.
-3. Siguiente paso recomendado: hacer el primer commit, subir a un remoto, ejecutar el CI en los 3 SO y probar un agente real contra `pes eval`.
+3. Siguiente paso recomendado: cerrar el plugin Go, re-ejecutar el CI y probar un agente real contra `pes eval`.
