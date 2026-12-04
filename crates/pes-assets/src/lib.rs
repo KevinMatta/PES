@@ -42,7 +42,7 @@ impl Bundle {
     fn add_embedded(&mut self, prefix: &str, dir: &Dir) {
         for f in dir.files() {
             let p = format!("{prefix}/{}", f.path().to_string_lossy().replace('\\', "/"));
-            self.files.insert(p, f.contents().to_vec());
+            self.files.insert(p, normalize_newlines(f.contents()));
         }
         for d in dir.dirs() {
             self.add_embedded(prefix, d);
@@ -63,7 +63,7 @@ impl Bundle {
                 }
                 let rel = entry.path().strip_prefix(root).map_err(|e| PesError::msg(e.to_string()))?.to_string_lossy().replace('\\', "/");
                 let bytes = std::fs::read(entry.path()).map_err(|e| PesError::io(entry.path().display().to_string(), e))?;
-                b.files.insert(rel, bytes);
+                b.files.insert(rel, normalize_newlines(&bytes));
             }
         }
         Ok(b)
@@ -114,5 +114,37 @@ impl Bundle {
 
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
+    }
+}
+
+/// Text files are stored with LF endings so parsing and generated output do not depend on how Git
+/// checked the sources out (Windows `autocrlf`). Binary content (NUL bytes or invalid UTF-8) is untouched.
+fn normalize_newlines(bytes: &[u8]) -> Vec<u8> {
+    if !bytes.contains(&b'\r') || bytes.contains(&0) || std::str::from_utf8(bytes).is_err() {
+        return bytes.to_vec();
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
+            i += 1;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod newline_tests {
+    use super::normalize_newlines;
+
+    #[test]
+    fn crlf_becomes_lf_and_binary_is_untouched() {
+        assert_eq!(normalize_newlines(b"a\r\nb\r\n"), b"a\nb\n");
+        assert_eq!(normalize_newlines(b"a\rb"), b"a\rb");
+        let binary = [0u8, b'\r', b'\n', 1];
+        assert_eq!(normalize_newlines(&binary), binary);
     }
 }

@@ -10,6 +10,7 @@ mod gate;
 mod info;
 mod insight;
 mod mcp;
+mod skills;
 mod standards;
 mod sync;
 mod update;
@@ -38,6 +39,7 @@ pub fn dispatch(cli: Cli) -> Result<i32> {
         Command::Standards(a) => standards::run(&app, a),
         Command::Info(a) => info::run(&app, a),
         Command::Sync(a) => sync::run(&app, a),
+        Command::Skills(a) => skills::run(&app, a),
         Command::Context(a) => insight::context(&app, a),
         Command::Map(a) => insight::map(&app, a),
         Command::Metrics(a) => insight::metrics(&app, a),

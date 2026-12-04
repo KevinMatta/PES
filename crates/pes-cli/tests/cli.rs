@@ -551,3 +551,16 @@ fn e2e_generated_projects_build_test_and_validate() {
         assert!(r.stdout().contains("Result: OK"), "stack {stack}: {}", r.stdout());
     }
 }
+
+#[test]
+fn external_skills_manifest_is_pinned_and_listed_for_a_project() {
+    let (home, _ws, dir) = project();
+    std::fs::create_dir_all(home.path().join("skills")).unwrap();
+    std::fs::copy(repo_root().join("skills/external.toml"), home.path().join("skills/external.toml")).unwrap();
+    let v = pes(home.path(), &["skills", "list", "--path", s(&dir)]);
+    assert_eq!(v.code(), 0, "{}{}", v.stdout(), v.stderr());
+    assert!(v.stdout().contains("cloudflare-security-audit") && v.stdout().contains("missing"), "{}", v.stdout());
+    assert!(!v.stdout().contains("taste-skill"), "frontend skills must not apply to a non-frontend project: {}", v.stdout());
+    let unknown = pes(home.path(), &["skills", "install", "nope", "--path", s(&dir)]);
+    assert_ne!(unknown.code(), 0);
+}

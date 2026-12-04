@@ -82,6 +82,10 @@ pub fn run(app: &App, a: CreateArgs) -> Result<i32> {
     let written = write(&plan, &target, a.force)?;
     println!("Created {} ({} files) in {}", name, written.len(), target.display());
     println!("Profile: {} · Ecosystems: {}", plan.profile.id, plan.config.project.ecosystems.join(", "));
+    let external = pes_agents::external::load(&app.bundle)?;
+    if !pes_agents::external::applicable(&external, &plan.config.project.ecosystems).is_empty() {
+        println!("Recommended third-party skills available: `pes skills list`, then `pes skills install` (pinned, needs git and network).");
+    }
 
     if !a.no_setup {
         run_stack_commands(app, &plan.config, &target, Phase::Setup)?;

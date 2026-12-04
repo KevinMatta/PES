@@ -406,6 +406,9 @@ dependencies = [
  "pes-core",
  "pes-plugin",
  "pes-standards",
+ "serde",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

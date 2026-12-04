@@ -1,0 +1,54 @@
+# Third-party skills PES recommends and can install. Never vendored: each entry pins an upstream
+# commit, and `pes skills install` fetches exactly that commit (git sparse checkout) into
+# `.agents/skills/` and `.claude/skills/`. Licenses are recorded here and copied next to the skill.
+# Bump `rev` deliberately (review the upstream diff first): a floating branch would change agent
+# behaviour without a PES release.
+#
+# applies_to: ecosystem plugin ids (project.ecosystems), or "*" for every project.
+# install_as: directory name when the upstream name would collide with a PES skill.
+
+[[skill]]
+id = "emil-design-eng"
+repo = "https://github.com/emilkowalski/skills"
+rev = "f2a50de0df80919bea4a498af1c7d2b38bce5ebf"
+path = "skills/emil-design-eng"
+license = "MIT"
+applies_to = ["angular", "react", "vue", "svelte"]
+purpose = "UI polish, animation decisions and the invisible details of interface craft (Emil Kowalski)"
+
+[[skill]]
+id = "impeccable"
+repo = "https://github.com/pbakaus/impeccable"
+rev = "6b1eed9ab0ee4ae3b7257ed11024c70f91d5c607"
+path = ".agents/skills/impeccable"
+license = "Apache-2.0"
+applies_to = ["angular", "react", "vue", "svelte"]
+purpose = "Design direction, critique, audit and polish of frontend interfaces (anti-generic, accessibility, responsive, motion)"
+
+[[skill]]
+id = "taste-skill"
+repo = "https://github.com/Leonxlnx/taste-skill"
+rev = "952435f63acece7d2fcb4b4d3c1786c1c43603e0"
+path = "skills/taste-skill"
+license = "MIT"
+applies_to = ["angular", "react", "vue", "svelte"]
+purpose = "Anti-slop frontend direction for landing pages, portfolios and redesigns"
+
+[[skill]]
+id = "ui-ux-pro-max"
+repo = "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill"
+rev = "eceaaca451febd5d6928f7edde90809ad20d7831"
+path = ".claude/skills/ui-ux-pro-max"
+license = "MIT"
+applies_to = ["angular", "react", "vue", "svelte"]
+purpose = "Searchable UI/UX design intelligence: styles, palettes, typography, charts, UX guidelines (needs python3 for its search script)"
+
+[[skill]]
+id = "cloudflare-security-audit"
+upstream_name = "security-audit"
+repo = "https://github.com/cloudflare/security-audit-skill"
+rev = "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8"
+path = "skills/security-audit"
+license = "MIT"
+applies_to = ["*"]
+purpose = "Multi-phase security audit that reports only independently verified, exploitable findings (Cloudflare). Installed under a different name: PES ships its own `security-audit` skill"
