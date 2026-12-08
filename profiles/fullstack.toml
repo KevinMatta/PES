@@ -10,4 +10,4 @@ testing = "unit + integration on the API, component tests on the SPA, contract c
 security = "baseline on both sides; CORS restricted to the SPA origin"
 performance = "async API; bundle budgets on the SPA"
 documentation = ["README", "ADR", "OpenAPI", "C4 context/container"]
-agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "frontend-engineering", "security-audit", "documentation"]
+agent_context = ["architecture-design", "feature-development", "code-review", "testing", "backend-engineering", "frontend-engineering", "ui-verification", "security-audit", "documentation"]

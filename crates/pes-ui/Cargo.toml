@@ -1,0 +1,18 @@
+[package]
+name = "pes-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Drive a running web app over the Chrome DevTools Protocol so agents can verify their own UI changes"
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.23.1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+which.workspace = true
+
+[lints]
+workspace = true

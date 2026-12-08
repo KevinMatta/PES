@@ -19,7 +19,6 @@ interface NotificationApi {
 
 const NotificationContext = createContext<NotificationApi | null>(null);
 
-/** Global user notifications. HTTP failures from `core/http` end up here automatically. */
 export function NotificationProvider({ children }: { readonly children: ReactNode }) {
   const [notifications, setNotifications] = useState<readonly AppNotification[]>([]);
   const nextId = useRef(1);

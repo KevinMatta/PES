@@ -12,6 +12,8 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
+import pes from './eslint-rules/pes.js';
+
 const SRC = './src';
 const featuresDir = path.join(import.meta.dirname, 'src/features');
 const featureNames = fs.existsSync(featuresDir)
@@ -129,6 +131,21 @@ export default defineConfig([
       'import-x/no-self-import': 'error',
       'import-x/no-duplicates': 'error',
     },
+  },
+
+  // Code is the documentation (DOC-007); inline disables are ignored.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { pes },
+    linterOptions: { noInlineConfig: true },
+    rules: { 'pes/no-comments': 'error' },
+  },
+
+  // Effects live in src/core only (FE-011).
+  {
+    files: ['src/{app,features,shared}/**/*.{ts,tsx}'],
+    plugins: { pes },
+    rules: { 'pes/no-effects': 'error' },
   },
 
   // Components never call the network directly (ARCH-002).

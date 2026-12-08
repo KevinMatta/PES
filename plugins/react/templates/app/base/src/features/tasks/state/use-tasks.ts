@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
+import { useResource } from '../../../core/hooks/use-resource';
+import { orReported } from '../../../core/http/or-reported';
 import { createTask, listTasks, setTaskDone } from '../data/tasks-api';
 import type { NewTask, Task } from '../data/task.model';
 
@@ -10,50 +12,32 @@ export interface TasksState {
   readonly toggle: (id: number, done: boolean) => Promise<void>;
 }
 
-/**
- * Single source of truth for the tasks feature (FE-002). Failed calls are reported globally by
- * `core/http`, so this hook only keeps local state consistent.
- */
+const NO_TASKS: readonly Task[] = [];
+
 export function useTasks(): TasksState {
-  const [tasks, setTasks] = useState<readonly Task[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: tasks, loading, setData } = useResource<readonly Task[]>(listTasks, NO_TASKS);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        setTasks(await listTasks(controller.signal));
-      } catch {
-        // already reported by core/http; the list stays empty
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+  const add = useCallback(
+    async (task: NewTask) => {
+      const created = await orReported(createTask(task));
+      if (created === null) {
+        return false;
       }
-    })();
-    return () => {
-      controller.abort();
-    };
-  }, []);
-
-  const add = useCallback(async (task: NewTask) => {
-    try {
-      const created = await createTask(task);
-      setTasks((current) => [...current, created]);
+      setData((current) => [...current, created]);
       return true;
-    } catch {
-      return false; // already reported by core/http; the form keeps the user's input
-    }
-  }, []);
+    },
+    [setData],
+  );
 
-  const toggle = useCallback(async (id: number, done: boolean) => {
-    try {
-      const updated = await setTaskDone(id, done);
-      setTasks((current) => current.map((task) => (task.id === id ? updated : task)));
-    } catch {
-      // already reported by core/http; the list keeps the previous state
-    }
-  }, []);
+  const toggle = useCallback(
+    async (id: number, done: boolean) => {
+      const updated = await orReported(setTaskDone(id, done));
+      if (updated !== null) {
+        setData((current) => current.map((task) => (task.id === id ? updated : task)));
+      }
+    },
+    [setData],
+  );
 
   return { tasks, loading, add, toggle };
 }

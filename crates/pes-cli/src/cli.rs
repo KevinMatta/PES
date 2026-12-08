@@ -66,6 +66,8 @@ pub enum Command {
     Spec(SpecArgs),
     /// Record an architecture decision (ADR)
     Adr(AdrArgs),
+    /// Use a running web app: open, snapshot, click, fill, screenshot
+    Ui(UiArgs),
 }
 
 #[derive(Args)]
@@ -503,4 +505,36 @@ pub enum SkillsAction {
         #[arg(long)]
         force: bool,
     },
+}
+
+#[derive(Args)]
+pub struct UiArgs {
+    #[command(subcommand)]
+    pub action: UiAction,
+}
+
+#[derive(Subcommand)]
+pub enum UiAction {
+    /// Open a running app in a headless browser (starts the browser if needed)
+    Open { url: String },
+    /// List what is on screen, one line per element, with refs such as e3
+    Snapshot,
+    /// Click an element by ref or visible name
+    Click { target: String },
+    /// Replace the content of a field found by ref or label
+    Fill {
+        target: String,
+        text: String,
+        /// Press Enter after typing
+        #[arg(long)]
+        enter: bool,
+    },
+    /// Wait until the page shows a text; fails if it never does
+    Expect { text: String },
+    /// Save a PNG of the current screen as proof
+    Screenshot { file: PathBuf },
+    /// Print script errors since the page was opened; fails if there are any
+    Errors,
+    /// Close the browser
+    Close,
 }

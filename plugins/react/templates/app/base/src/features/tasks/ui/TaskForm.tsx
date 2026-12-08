@@ -6,11 +6,9 @@ import type { NewTask, TaskPriority } from '../data/task.model';
 import { validateTitle } from '../data/task-validation';
 
 interface TaskFormProps {
-  /** Resolves to `true` when the task was saved, so the form can reset itself. */
   readonly onSubmit: (task: NewTask) => Promise<boolean>;
 }
 
-/** Typed, validated form (FE-004) with a label per control and an announced error message. */
 export function TaskForm({ onSubmit }: TaskFormProps) {
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');

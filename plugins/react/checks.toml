@@ -552,3 +552,35 @@ kind = "forbid_pattern"
 glob = "src/**/*.{ts,tsx}"
 pattern = '''\bconsole\s*\.\s*(log|info|warn|error|debug|trace|dir|table)\b'''
 exclude = ["**/*.test.ts", "**/*.test.tsx"]
+
+# ---------------------------------------------------------------- effects, comments and the feature map
+[[check]]
+id = "react.no-effects"
+standard = "PES-FE-011"
+phase = "fast"
+message = "Product code uses a React effect."
+fix = "Derive during render, act in event handlers, load with core/hooks/use-resource, or move the effect into a hook under src/core."
+kind = "forbid_pattern"
+glob = "src/{app,features,shared}/**/*.{ts,tsx}"
+pattern = '\buse(Layout|Insertion)?Effect\b'
+exclude = ["**/*.test.{ts,tsx}"]
+
+[[check]]
+id = "react.no-comments-rule"
+standard = "PES-DOC-007"
+phase = "fast"
+message = "The lint rule that bans comments is not enabled."
+fix = "In eslint.config.js keep the pes plugin from eslint-rules/pes.js with 'pes/no-comments': 'error' and noInlineConfig: true."
+kind = "file_contains"
+glob = "eslint.config.js"
+pattern = "(?s)noInlineConfig:\\s*true.*'pes/no-comments':\\s*'error'"
+
+[[check]]
+id = "react.feature-map"
+standard = "PES-AI-007"
+phase = "fast"
+message = "There is no FEATURES.md map of what users can do."
+fix = "Add FEATURES.md with one row per feature: what the user can do, route, folder and how to check it with `pes ui`."
+kind = "file_contains"
+glob = "FEATURES.md"
+pattern = 'src/features/'

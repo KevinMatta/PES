@@ -1,6 +1,5 @@
 import { useNotifications } from './notification-context';
 
-/** Renders the pending notifications; errors are announced to assistive technology immediately. */
 export function NotificationBanner() {
   const { notifications, dismiss } = useNotifications();
 

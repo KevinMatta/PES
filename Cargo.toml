@@ -11,6 +11,7 @@ members = [
     "crates/pes-context",
     "crates/pes-migrate",
     "crates/pes-workspace",
+    "crates/pes-ui",
     "crates/pes-cli",
 ]
 
@@ -48,6 +49,7 @@ pes-agents = { path = "crates/pes-agents" }
 pes-context = { path = "crates/pes-context" }
 pes-migrate = { path = "crates/pes-migrate" }
 pes-workspace = { path = "crates/pes-workspace" }
+pes-ui = { path = "crates/pes-ui" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

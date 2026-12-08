@@ -3,7 +3,6 @@ import { useTasks } from './state/use-tasks';
 import { TaskForm } from './ui/TaskForm';
 import { TaskList } from './ui/TaskList';
 
-/** Container: wires state to the presentational components. Loaded lazily by the router. */
 export function TasksPage() {
   const { tasks, loading, add, toggle } = useTasks();
 

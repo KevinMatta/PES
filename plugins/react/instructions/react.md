@@ -5,7 +5,9 @@
 - Components are function components with hooks only (rules of hooks are lint errors); keep them under ~150 lines, props typed with `interface`, no `any`. Server calls never live in components: component -> hook in `state/` -> `data/*-api.ts` -> `core/http` `request(path, parse)`; payloads are validated by a parser, never cast.
 - HTTP failures are reported once by `core/http` (`onApiError` -> NotificationProvider); hooks only keep local state consistent.
 - Forms are controlled, validated with a pure function, show an accessible error (`aria-invalid`, `aria-describedby`, `role="alert"`) and have a label per control.
-- Never use `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `console.*`. Register listeners/intervals only inside `useEffect` in a hook and return the cleanup.
+- Never use `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `console.*`.
+- No `useEffect` outside `src/core` (derive in render, act in handlers, load with `core/hooks/use-resource`). No comments in `src/` except `// why:` for external constraints.
+- Find features in `FEATURES.md`; verify UI changes by using the app with `pes ui` (skill `ui-verification`).
 - Routes are lazy: add a feature page with `lazy: async () => ({ Component: (await import(...)).Page })` in `src/app/routes.tsx`; never import a feature page statically.
 - Tests sit next to the code as `*.test.ts(x)`, query by role/label (Testing Library), stub `fetch` with `vi.stubGlobal`, and use no real timers or network.
 - Pinned toolchain: React 19, Vite 8, TypeScript ~6.0, Vitest 5, ESLint 9 (eslint-plugin-jsx-a11y does not support ESLint 10 yet); `npm install --save-exact` only when justified, commit `package-lock.json`.

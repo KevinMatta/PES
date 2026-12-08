@@ -10,4 +10,4 @@ testing = "component/unit tests; E2E only for critical journeys"
 security = "baseline: no unsafe HTML, no eval, dependency audit, secret scanning"
 performance = "bundle budgets enforced in angular.json; lazy-loaded routes"
 documentation = ["README", "ADR"]
-agent_context = ["code-review", "testing", "frontend-engineering", "performance-analysis"]
+agent_context = ["code-review", "testing", "frontend-engineering", "ui-verification", "performance-analysis"]

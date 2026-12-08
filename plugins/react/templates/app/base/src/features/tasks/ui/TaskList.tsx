@@ -5,7 +5,6 @@ interface TaskListProps {
   readonly onToggle: (id: number, done: boolean) => void;
 }
 
-/** Presentational list: renders tasks and reports toggles, nothing else. */
 export function TaskList({ tasks, onToggle }: TaskListProps) {
   return (
     <ul className="task-list" aria-label="Tasks">

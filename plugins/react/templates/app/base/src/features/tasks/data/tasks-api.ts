@@ -2,7 +2,6 @@ import { request } from '../../../core/http/http-client';
 import { parseTask, parseTaskList } from './task.model';
 import type { NewTask, Task } from './task.model';
 
-/** Typed access to the tasks endpoints. The only place in the feature that knows URLs. */
 export function listTasks(signal?: AbortSignal): Promise<Task[]> {
   return request('/tasks', parseTaskList, signal === undefined ? {} : { signal });
 }

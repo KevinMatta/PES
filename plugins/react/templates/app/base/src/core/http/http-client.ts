@@ -8,7 +8,6 @@ export interface RequestOptions {
   readonly signal?: AbortSignal;
 }
 
-/** Failure of an API call. `status` is 0 when the server could not be reached. */
 export class ApiError extends Error {
   readonly status: number;
 
@@ -26,7 +25,6 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
   404: 'The requested resource was not found.',
 };
 
-/** Maps an HTTP status to a message that is safe to show to the user. */
 export function toUserMessage(status: number): string {
   const known = STATUS_MESSAGES[status];
   if (known !== undefined) {
@@ -41,10 +39,6 @@ export function toUserMessage(status: number): string {
 type ErrorListener = (error: ApiError) => void;
 const listeners = new Set<ErrorListener>();
 
-/**
- * Global HTTP error handling (FE-005): every failed request is reported once to all listeners
- * (the notification provider) and still thrown so callers can react, for example by resetting state.
- */
 export function onApiError(listener: ErrorListener): () => void {
   listeners.add(listener);
   return () => {
@@ -77,10 +71,6 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   }
 }
 
-/**
- * Typed request: the JSON response is `unknown` until `parse` (a type guard or schema) accepts it,
- * so the declared type `T` is checked at runtime rather than trusted (FE-006).
- */
 export async function request<T>(
   path: string,
   parse: (data: unknown) => T,

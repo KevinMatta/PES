@@ -7,7 +7,6 @@ export interface Task {
   readonly done: boolean;
 }
 
-/** Payload to create a task; the server assigns `id` and `done`. */
 export type NewTask = Pick<Task, 'title' | 'priority'>;
 
 export const TASK_PRIORITIES: readonly TaskPriority[] = ['low', 'medium', 'high'];
@@ -22,7 +21,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Runtime check of an API payload (FE-006): throws when the shape is not a Task. */
 export function parseTask(data: unknown): Task {
   if (
     !isRecord(data) ||
