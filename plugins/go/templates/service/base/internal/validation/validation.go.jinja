@@ -1,0 +1,68 @@
+// Package validation turns raw request values into domain values or a list of field errors.
+package validation
+
+import (
+	"strings"
+	"unicode/utf8"
+
+	"[[ name_kebab ]]/internal/domain"
+)
+
+const (
+	maxNameRunes = 100
+	maxQuantity  = 10_000
+	maxIDLength  = 64
+	idAlphabet   = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+)
+
+// FieldError describes one invalid field.
+type FieldError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+// Errors is a non-empty list of field errors.
+type Errors []FieldError
+
+func (e Errors) Error() string {
+	var b strings.Builder
+	for i, fe := range e {
+		if i > 0 {
+			b.WriteString("; ")
+		}
+		b.WriteString(fe.Field)
+		b.WriteString(": ")
+		b.WriteString(fe.Message)
+	}
+	return b.String()
+}
+
+// ValidateNewItem checks the create-item payload and returns the domain input.
+func ValidateNewItem(name string, quantity int) (domain.NewItem, error) {
+	var problems Errors
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		problems = append(problems, FieldError{"name", "is required"})
+	case utf8.RuneCountInString(name) > maxNameRunes:
+		problems = append(problems, FieldError{"name", "must be at most 100 characters"})
+	}
+	if quantity < 1 || quantity > maxQuantity {
+		problems = append(problems, FieldError{"quantity", "must be between 1 and 10000"})
+	}
+	if len(problems) > 0 {
+		return domain.NewItem{}, problems
+	}
+	return domain.NewItem{Name: name, Quantity: quantity}, nil
+}
+
+// ValidateID checks an item id taken from the URL path.
+func ValidateID(id string) error {
+	if id == "" || len(id) > maxIDLength {
+		return Errors{{"id", "must be 1 to 64 characters"}}
+	}
+	if strings.Trim(id, idAlphabet) != "" {
+		return Errors{{"id", "may contain only letters, digits, '-' and '_'"}}
+	}
+	return nil
+}

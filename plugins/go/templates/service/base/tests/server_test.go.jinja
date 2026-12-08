@@ -1,0 +1,67 @@
+package tests
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"testing"
+	"time"
+
+	"[[ name_kebab ]]/internal/config"
+	"[[ name_kebab ]]/internal/server"
+)
+
+func TestServeShutsDownGracefullyOnCancel(t *testing.T) {
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	srv := server.New(newHandler(io.Discard))
+	done := make(chan error, 1)
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	go func() { done <- server.Serve(ctx, srv, listener, 5*time.Second, logger) }()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+listener.Addr().String()+"/health", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("health request: %v", err)
+	}
+	if err := resp.Body.Close(); err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("health = %d (close: %v)", resp.StatusCode, err)
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Serve returned %v after cancel", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Serve did not return after context cancellation")
+	}
+}
+
+func TestConfigRequiresToken(t *testing.T) {
+	env := map[string]string{}
+	get := func(key string) string { return env[key] }
+	if _, err := config.Load(get); err == nil {
+		t.Fatal("expected an error without API_TOKEN")
+	}
+	env["API_TOKEN"] = "0123456789abcdef"
+	env["SHUTDOWN_TIMEOUT"] = "3s"
+	cfg, err := config.Load(get)
+	if err != nil || cfg.ShutdownTimeout != 3*time.Second || cfg.Addr != ":8080" {
+		t.Fatalf("cfg = %+v, err = %v", cfg, err)
+	}
+	env["SHUTDOWN_TIMEOUT"] = "soon"
+	if _, err := config.Load(get); err == nil {
+		t.Fatal("expected an error for a bad SHUTDOWN_TIMEOUT")
+	}
+}

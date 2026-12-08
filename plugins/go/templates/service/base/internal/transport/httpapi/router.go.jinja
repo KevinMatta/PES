@@ -1,0 +1,28 @@
+// Package httpapi is the HTTP transport layer: routing, middleware and handlers.
+// Handlers only extract, validate, call the domain and map the result.
+package httpapi
+
+import (
+	"log/slog"
+	"net/http"
+
+	"[[ name_kebab ]]/internal/domain"
+)
+
+// Deps are the collaborators of the HTTP layer.
+type Deps struct {
+	Items  *domain.Service
+	Logger *slog.Logger
+	Token  string // bearer token required on every route except GET /health
+}
+
+// NewHandler builds the full handler chain: recover -> access log -> authenticate -> routes.
+func NewHandler(deps Deps) http.Handler {
+	api := &api{items: deps.Items, logger: deps.Logger}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", api.health)
+	mux.HandleFunc("POST /items", api.createItem)
+	mux.HandleFunc("GET /items/{id}", api.getItem)
+	mux.HandleFunc("/", api.notFound)
+	return recoverer(deps.Logger, accessLog(deps.Logger, authenticate(deps.Logger, deps.Token, mux)))
+}

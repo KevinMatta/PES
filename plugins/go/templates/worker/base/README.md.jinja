@@ -1,0 +1,12 @@
+# [[ name ]]
+
+Go background worker ([[ profile ]] profile): retries, dead letters and idempotent handlers.
+
+## Setup
+`go mod download`
+
+## Run
+`go run ./cmd/[[ name_kebab ]]` (the demo uses an in-memory queue).
+
+## Test
+`go vet ./...`, `go tool staticcheck ./...`, `go tool revive -config revive.toml -set_exit_status ./...`, `go test ./...`

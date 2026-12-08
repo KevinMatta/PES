@@ -1,0 +1,193 @@
+package tests
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"[[ name_kebab ]]/internal/handler"
+	"[[ name_kebab ]]/internal/queue"
+	"[[ name_kebab ]]/internal/worker"
+)
+
+var errBoom = errors.New("ledger unavailable")
+
+// flakyLedger fails the first `failures` calls, then delegates.
+type flakyLedger struct {
+	mu       sync.Mutex
+	failures int
+	calls    int
+	inner    *handler.MemoryLedger
+	after    func(call int) // optional hook, called after each Record attempt
+}
+
+func (f *flakyLedger) Record(ctx context.Context, id string, cents int64) error {
+	f.mu.Lock()
+	f.calls++
+	failing := f.calls <= f.failures
+	call := f.calls
+	f.mu.Unlock()
+	var err error
+	if failing {
+		err = errBoom
+	} else {
+		err = f.inner.Record(ctx, id, cents)
+	}
+	if f.after != nil {
+		f.after(call)
+	}
+	return err
+}
+
+func newWorker(q queue.Queue, ledger handler.Ledger, maxAttempts int) *worker.Worker {
+	policy := worker.Policy{Concurrency: 2, MaxAttempts: maxAttempts}
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	return worker.New(q, handler.Orders{Ledger: ledger}, worker.NewMemoryClaims(), policy, logger)
+}
+
+func order(id string, cents int) queue.Message {
+	return queue.Message{ID: "msg-" + id, Body: []byte(`{"order_id":"` + id + `","amount_cents":` + strconv.Itoa(cents) + `}`)}
+}
+
+// runToCompletion runs the worker on a closed queue and fails the test if it does not stop.
+func runToCompletion(t *testing.T, w *worker.Worker) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- w.Run(t.Context()) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+}
+
+func publish(t *testing.T, q *queue.Memory, msgs ...queue.Message) {
+	t.Helper()
+	for _, m := range msgs {
+		if err := q.Publish(m); err != nil {
+			t.Fatalf("publish: %v", err)
+		}
+	}
+}
+
+func TestProcessesMessagesAndDrains(t *testing.T) {
+	q := queue.NewMemory(8)
+	ledger := handler.NewMemoryLedger()
+	publish(t, q, order("a", 100), order("b", 250))
+	q.Close()
+	runToCompletion(t, newWorker(q, ledger, 3))
+	if cents, n := ledger.Total(); cents != 350 || n != 2 || q.Acked() != 2 {
+		t.Fatalf("total=%d orders=%d acked=%d", cents, n, q.Acked())
+	}
+}
+
+func TestDuplicateMessagesAreProcessedOnce(t *testing.T) {
+	q := queue.NewMemory(8)
+	counting := &flakyLedger{inner: handler.NewMemoryLedger()}
+	publish(t, q, order("a", 100), order("a", 100), order("a", 100))
+	q.Close()
+	runToCompletion(t, newWorker(q, counting, 3))
+	if counting.calls != 1 || q.Acked() != 3 {
+		t.Fatalf("ledger calls=%d acked=%d, want 1 and 3", counting.calls, q.Acked())
+	}
+}
+
+func TestTransientFailuresAreRetried(t *testing.T) {
+	q := queue.NewMemory(8)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	flaky := &flakyLedger{failures: 2, inner: handler.NewMemoryLedger(), after: func(call int) {
+		if call == 3 {
+			cancel()
+		}
+	}}
+	publish(t, q, order("a", 100))
+	runUntilSettled(ctx, t, newWorker(q, flaky, 5))
+	if cents, _ := flaky.inner.Total(); cents != 100 || flaky.calls != 3 || len(q.DeadLetters()) != 0 {
+		t.Fatalf("total=%d calls=%d dead=%d", cents, flaky.calls, len(q.DeadLetters()))
+	}
+}
+
+// runUntilSettled runs the worker until ctx is cancelled, which a ledger hook does once the
+// message under test has reached its final call; Run then returns after settling it.
+func runUntilSettled(ctx context.Context, t *testing.T, w *worker.Worker) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- w.Run(ctx) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+}
+
+func TestPermanentFailuresGoStraightToDeadLetters(t *testing.T) {
+	q := queue.NewMemory(8)
+	ledger := handler.NewMemoryLedger()
+	publish(t, q, queue.Message{ID: "bad", Body: []byte("{not json")}, order("ok", 5))
+	q.Close()
+	runToCompletion(t, newWorker(q, ledger, 5))
+	dead := q.DeadLetters()
+	if len(dead) != 1 || dead[0].Message.ID != "bad" || dead[0].Message.Attempt != 0 {
+		t.Fatalf("dead letters = %+v", dead)
+	}
+	if _, n := ledger.Total(); n != 1 {
+		t.Fatalf("good message lost: %d orders", n)
+	}
+}
+
+func TestExhaustedRetriesAreDeadLettered(t *testing.T) {
+	q := queue.NewMemory(8)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	flaky := &flakyLedger{failures: 100, inner: handler.NewMemoryLedger(), after: func(call int) {
+		if call == 3 {
+			cancel()
+		}
+	}}
+	publish(t, q, order("a", 100))
+	runUntilSettled(ctx, t, newWorker(q, flaky, 3))
+	dead := q.DeadLetters()
+	if len(dead) != 1 || dead[0].Message.Attempt != 2 || flaky.calls != 3 {
+		t.Fatalf("dead=%+v calls=%d", dead, flaky.calls)
+	}
+}
+
+func TestCancellationStopsAnIdleWorker(t *testing.T) {
+	q := queue.NewMemory(8) // never closed, never fed
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- newWorker(q, handler.NewMemoryLedger(), 3).Run(ctx) }()
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run returned %v on shutdown", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("worker did not stop after cancellation (goroutine leak)")
+	}
+}
+
+func TestQueueBackpressureAndClose(t *testing.T) {
+	q := queue.NewMemory(1)
+	publish(t, q, order("a", 1))
+	if err := q.Publish(order("b", 1)); !errors.Is(err, queue.ErrFull) {
+		t.Fatalf("want ErrFull, got %v", err)
+	}
+	q.Close()
+	if err := q.Publish(order("c", 1)); !errors.Is(err, queue.ErrClosed) {
+		t.Fatalf("want ErrClosed, got %v", err)
+	}
+}

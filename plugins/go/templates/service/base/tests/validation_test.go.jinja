@@ -1,0 +1,45 @@
+package tests
+
+import (
+	"strings"
+	"testing"
+
+	"[[ name_kebab ]]/internal/validation"
+)
+
+func TestValidateNewItem(t *testing.T) {
+	cases := []struct {
+		name     string
+		in       string
+		quantity int
+		wantErr  string
+	}{
+		{"valid", "widget", 1, ""},
+		{"blank name", "   ", 1, "name: is required"},
+		{"long name", strings.Repeat("a", 101), 1, "name: must be at most"},
+		{"zero quantity", "widget", 0, "quantity:"},
+		{"huge quantity", "widget", 10_001, "quantity:"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := validation.ValidateNewItem(tc.in, tc.quantity)
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf("unexpected error %v", err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("error = %v, want containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateID(t *testing.T) {
+	if err := validation.ValidateID("abc-123_X"); err != nil {
+		t.Fatalf("valid id rejected: %v", err)
+	}
+	for _, bad := range []string{"", "a/b", "a b", strings.Repeat("a", 65)} {
+		if validation.ValidateID(bad) == nil {
+			t.Errorf("id %q accepted", bad)
+		}
+	}
+}

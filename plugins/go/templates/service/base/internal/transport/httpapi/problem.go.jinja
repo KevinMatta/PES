@@ -1,0 +1,54 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"[[ name_kebab ]]/internal/domain"
+	"[[ name_kebab ]]/internal/validation"
+)
+
+const problemContentType = "application/problem+json"
+
+var errRouteNotFound = errors.New("route not found")
+
+// Problem is an RFC 9457 problem details document.
+type Problem struct {
+	Type     string                  `json:"type"`
+	Title    string                  `json:"title"`
+	Status   int                     `json:"status"`
+	Detail   string                  `json:"detail,omitempty"`
+	Instance string                  `json:"instance,omitempty"`
+	Errors   []validation.FieldError `json:"errors,omitempty"`
+}
+
+type badRequestError struct{ cause error }
+
+func (e *badRequestError) Error() string { return "bad request: " + e.cause.Error() }
+func (e *badRequestError) Unwrap() error { return e.cause }
+
+func writeProblem(w http.ResponseWriter, p Problem) error {
+	w.Header().Set("Content-Type", problemContentType)
+	w.WriteHeader(p.Status)
+	return json.NewEncoder(w).Encode(p)
+}
+
+// problemFor maps an error to a problem document. The second result is true for unexpected
+// errors (logged by the caller); their details are never sent to the client.
+func problemFor(err error) (Problem, bool) {
+	var fieldErrors validation.Errors
+	var bad *badRequestError
+	switch {
+	case errors.As(err, &fieldErrors):
+		return Problem{Type: "about:blank", Title: "Validation failed", Status: http.StatusUnprocessableEntity,
+			Detail: "One or more fields are invalid.", Errors: fieldErrors}, false
+	case errors.As(err, &bad):
+		return Problem{Type: "about:blank", Title: "Bad request", Status: http.StatusBadRequest,
+			Detail: "The request body is not valid JSON for this endpoint."}, false
+	case errors.Is(err, domain.ErrNotFound), errors.Is(err, errRouteNotFound):
+		return Problem{Type: "about:blank", Title: "Not found", Status: http.StatusNotFound}, false
+	default:
+		return Problem{Type: "about:blank", Title: "Internal server error", Status: http.StatusInternalServerError}, true
+	}
+}

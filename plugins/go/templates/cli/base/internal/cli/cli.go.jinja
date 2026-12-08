@@ -1,0 +1,78 @@
+// Package cli parses command-line arguments into an Invocation. It knows nothing about behaviour.
+package cli
+
+import (
+	"errors"
+	"flag"
+	"io"
+
+	"[[ name_kebab ]]/internal/apperr"
+)
+
+// Invocation is the parsed command line.
+type Invocation struct {
+	Command string
+	Name    string   // greet --name
+	Shout   bool     // greet --shout
+	Values  []string // sum operands
+	JSON    bool     // global --json
+}
+
+// UsageText is printed for `help` and `-h`.
+const UsageText = `usage: [[ name_kebab ]] [--json] <command> [args]
+
+commands:
+  greet --name NAME [--shout]   print a greeting
+  sum N [N...]                  add integers
+  help                          show this text
+`
+
+// Parse turns args (without the program name) into an Invocation.
+func Parse(args []string) (Invocation, error) {
+	global := newFlagSet("global")
+	asJSON := global.Bool("json", false, "print results as JSON")
+	if err := global.Parse(args); err != nil {
+		return helpOrUsage(err)
+	}
+	rest := global.Args()
+	if len(rest) == 0 {
+		return Invocation{}, apperr.New(apperr.KindUsage, "missing command (try `help`)")
+	}
+	inv := Invocation{Command: rest[0], JSON: *asJSON}
+	switch inv.Command {
+	case "greet":
+		return parseGreet(inv, rest[1:])
+	case "sum":
+		inv.Values = rest[1:]
+		return inv, nil
+	case "help":
+		return inv, nil
+	default:
+		return Invocation{}, apperr.New(apperr.KindUsage, "unknown command "+rest[0])
+	}
+}
+
+func parseGreet(inv Invocation, args []string) (Invocation, error) {
+	set := newFlagSet("greet")
+	name := set.String("name", "", "who to greet")
+	shout := set.Bool("shout", false, "upper-case the greeting")
+	if err := set.Parse(args); err != nil {
+		return helpOrUsage(err)
+	}
+	inv.Name = *name
+	inv.Shout = *shout
+	return inv, nil
+}
+
+func newFlagSet(name string) *flag.FlagSet {
+	set := flag.NewFlagSet(name, flag.ContinueOnError)
+	set.SetOutput(io.Discard)
+	return set
+}
+
+func helpOrUsage(err error) (Invocation, error) {
+	if errors.Is(err, flag.ErrHelp) {
+		return Invocation{Command: "help"}, nil
+	}
+	return Invocation{}, apperr.Wrap(apperr.KindUsage, "invalid arguments", err)
+}

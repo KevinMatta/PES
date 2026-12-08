@@ -1,0 +1,2 @@
+[rule.argument-limit]
+  arguments = [12]

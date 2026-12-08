@@ -1,0 +1,21 @@
+  [[ stack ]]:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: [[ part_dir ]]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: [[ part_dir ]]/go.mod
+          cache-dependency-path: [[ part_dir ]]/go.sum
+      - name: Vet
+        run: go vet ./...
+      - name: Static analysis
+        run: go tool staticcheck ./...
+      - name: Lint
+        run: go tool revive -config revive.toml -set_exit_status ./...
+      - name: Test
+        run: go test ./...
+      - name: Vulnerable dependencies
+        run: go tool govulncheck ./...

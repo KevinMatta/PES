@@ -1,0 +1,99 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"[[ name_kebab ]]/internal/domain"
+	"[[ name_kebab ]]/internal/validation"
+)
+
+const maxBodyBytes = 1 << 20
+
+type api struct {
+	items  *domain.Service
+	logger *slog.Logger
+}
+
+type createItemRequest struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+}
+
+func (a *api) createItem(w http.ResponseWriter, r *http.Request) {
+	var body createItemRequest
+	if err := decodeJSON(w, r, &body); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	input, err := validation.ValidateNewItem(body.Name, body.Quantity)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	item, err := a.items.Create(r.Context(), input)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/items/"+item.ID)
+	a.writeJSON(w, http.StatusCreated, item)
+}
+
+func (a *api) getItem(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := validation.ValidateID(id); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	item, err := a.items.Get(r.Context(), id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.writeJSON(w, http.StatusOK, item)
+}
+
+func (a *api) notFound(w http.ResponseWriter, r *http.Request) {
+	a.fail(w, r, errRouteNotFound)
+}
+
+// decodeJSON reads a size-limited JSON body and rejects unknown fields and trailing data.
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return &badRequestError{cause: err}
+	}
+	if dec.More() {
+		return &badRequestError{cause: errors.New("unexpected data after the JSON document")}
+	}
+	return nil
+}
+
+func (a *api) writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		a.logger.Warn("write response failed", "error", err)
+	}
+}
+
+// fail maps an error to an RFC 9457 problem and writes it.
+func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
+	problem, internal := problemFor(err)
+	if internal {
+		a.logger.LogAttrs(r.Context(), slog.LevelError, "request failed",
+			slog.String("path", r.URL.Path), slog.Any("error", err))
+	}
+	problem.Instance = r.URL.Path
+	a.writeProblem(w, problem)
+}
+
+func (a *api) writeProblem(w http.ResponseWriter, p Problem) {
+	if err := writeProblem(w, p); err != nil {
+		a.logger.Warn("write problem failed", "error", err)
+	}
+}

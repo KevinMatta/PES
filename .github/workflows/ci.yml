@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        stack: [dotnet-api, dotnet-worker, dotnet-cli, angular, react, vue, svelte, dotnet-angular, node-api, node-cli, node-worker, python-service, python-cli, python-data, rust-cli, rust-service, rust-worker, infra-baseline]
+        stack: [dotnet-api, dotnet-worker, dotnet-cli, angular, react, vue, svelte, dotnet-angular, node-api, node-cli, node-worker, python-service, python-cli, python-data, rust-cli, rust-service, rust-worker, go-cli, go-service, go-worker, infra-baseline]
         exclude:
           # GitHub macOS runners ship without Docker; infra-baseline verifies with `docker compose config`.
           - os: macos-latest
@@ -54,6 +54,9 @@ jobs:
         with:
           node-version: 24
       - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.x
       - name: Generate, build, test and validate a project (the real proof)
         shell: bash
         run: |

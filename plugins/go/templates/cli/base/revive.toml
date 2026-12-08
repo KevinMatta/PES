@@ -1,0 +1,30 @@
+severity = "error"
+confidence = 0.8
+errorCode = 1
+warningCode = 1
+
+[rule.blank-imports]
+[rule.context-as-argument]
+[rule.context-keys-type]
+[rule.error-naming]
+[rule.error-return]
+[rule.error-strings]
+[rule.errorf]
+[rule.exported]
+[rule.increment-decrement]
+[rule.indent-error-flow]
+[rule.range]
+[rule.receiver-naming]
+[rule.superfluous-else]
+[rule.unreachable-code]
+[rule.unused-parameter]
+[rule.var-declaration]
+[rule.var-naming]
+[rule.cyclomatic]
+  arguments = [10]
+[rule.max-control-nesting]
+  arguments = [3]
+[rule.argument-limit]
+  arguments = [5]
+[rule.function-length]
+  arguments = [30, 60]

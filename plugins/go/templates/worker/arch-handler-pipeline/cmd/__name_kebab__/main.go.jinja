@@ -1,0 +1,54 @@
+// Command [[ name_kebab ]] is the composition root of the background worker.
+package main
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"[[ name_kebab ]]/internal/handler"
+	"[[ name_kebab ]]/internal/queue"
+	"[[ name_kebab ]]/internal/worker"
+)
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Demo wiring: an in-memory queue seeded with sample messages. In production replace
+	// queue.Memory with a broker adapter that implements queue.Queue.
+	q := queue.NewMemory(64)
+	for i := range 5 {
+		body := `{"order_id":"order-` + strconv.Itoa(i) + `","amount_cents":1250}`
+		if err := q.Publish(queue.Message{ID: "msg-" + strconv.Itoa(i), Body: []byte(body)}); err != nil {
+			logger.Error("seed failed", "error", err)
+			return 1
+		}
+	}
+	q.Close() // drain what is queued, then exit; a broker-backed queue would keep running
+
+	ledger := handler.NewMemoryLedger()
+	w := worker.New(q, handler.Orders{Ledger: ledger}, worker.NewMemoryClaims(), worker.Policy{
+		Concurrency: 2,
+		MaxAttempts: 5,
+		BaseBackoff: 100 * time.Millisecond,
+		MaxBackoff:  5 * time.Second,
+	}, logger)
+
+	if err := w.Run(ctx); err != nil {
+		logger.Error("worker failed", "error", err)
+		return 1
+	}
+	total, orders := ledger.Total()
+	logger.Info("worker stopped", "orders", orders, "total_cents", total, "dead_letters", len(q.DeadLetters()))
+	return 0
+}

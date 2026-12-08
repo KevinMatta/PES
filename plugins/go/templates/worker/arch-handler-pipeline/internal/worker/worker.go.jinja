@@ -1,0 +1,148 @@
+// Package worker runs handlers over a queue with retries, dead letters and idempotency.
+package worker
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"[[ name_kebab ]]/internal/queue"
+)
+
+// Handler processes one message. It must be idempotent: the same message id may arrive twice.
+// Return Permanent(err) for failures a retry cannot fix.
+type Handler interface {
+	Handle(ctx context.Context, m queue.Message) error
+}
+
+// Policy controls retries and parallelism.
+type Policy struct {
+	Concurrency int           // parallel consumers, at least 1
+	MaxAttempts int           // total delivery attempts before dead-lettering
+	BaseBackoff time.Duration // first retry delay; doubles each attempt
+	MaxBackoff  time.Duration // cap for the retry delay
+}
+
+// Worker consumes a queue until it is closed or its context is cancelled.
+type Worker struct {
+	queue   queue.Queue
+	handler Handler
+	claims  Claims
+	policy  Policy
+	logger  *slog.Logger
+}
+
+// New builds a Worker.
+func New(q queue.Queue, h Handler, claims Claims, policy Policy, logger *slog.Logger) *Worker {
+	if policy.Concurrency < 1 {
+		policy.Concurrency = 1
+	}
+	if policy.MaxAttempts < 1 {
+		policy.MaxAttempts = 1
+	}
+	return &Worker{queue: q, handler: h, claims: claims, policy: policy, logger: logger}
+}
+
+// Run starts the consumers and blocks until all of them stop. Cancelling ctx is the graceful
+// shutdown signal: each consumer finishes the message it holds, settles it, and returns.
+// Run returns nil on shutdown or when the queue is closed and drained.
+func (w *Worker) Run(ctx context.Context) error {
+	var wg sync.WaitGroup
+	errs := make(chan error, w.policy.Concurrency)
+	for range w.policy.Concurrency {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs <- w.consume(ctx)
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	var all []error
+	for err := range errs {
+		all = append(all, err)
+	}
+	return errors.Join(all...)
+}
+
+func (w *Worker) consume(ctx context.Context) error {
+	for ctx.Err() == nil {
+		m, err := w.queue.Receive(ctx)
+		if errors.Is(err, queue.ErrClosed) {
+			return nil
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("receive: %w", err)
+		}
+		if err := w.process(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// process handles one message and always settles it (ack, retry or dead letter). Settling uses
+// a context detached from cancellation so a shutdown never leaves a message in limbo.
+func (w *Worker) process(ctx context.Context, m queue.Message) error {
+	settle := context.WithoutCancel(ctx)
+	if !w.claims.Claim(m.ID) {
+		w.logger.InfoContext(ctx, "duplicate message dropped", "id", m.ID)
+		return w.queue.Ack(settle, m)
+	}
+	err := w.handler.Handle(ctx, m)
+	if err == nil {
+		return w.queue.Ack(settle, m)
+	}
+	w.claims.Release(m.ID)
+	return w.fail(ctx, settle, m, err)
+}
+
+func (w *Worker) fail(ctx, settle context.Context, m queue.Message, err error) error {
+	switch {
+	case IsPermanent(err):
+		return w.deadLetter(settle, m, err.Error())
+	case m.Attempt+1 >= w.policy.MaxAttempts:
+		return w.deadLetter(settle, m, "retries exhausted: "+err.Error())
+	}
+	w.logger.WarnContext(ctx, "transient failure, retrying", "id", m.ID, "attempt", m.Attempt, "error", err)
+	sleep(ctx, w.backoff(m.Attempt))
+	if retryErr := w.queue.Retry(settle, m); retryErr != nil {
+		return w.deadLetter(settle, m, "retry failed: "+retryErr.Error())
+	}
+	return nil
+}
+
+func (w *Worker) deadLetter(ctx context.Context, m queue.Message, reason string) error {
+	w.logger.WarnContext(ctx, "message dead-lettered", "id", m.ID, "reason", reason)
+	return w.queue.DeadLetter(ctx, m, reason)
+}
+
+func (w *Worker) backoff(attempt int) time.Duration {
+	delay := w.policy.BaseBackoff
+	for range attempt {
+		delay *= 2
+		if delay >= w.policy.MaxBackoff {
+			return w.policy.MaxBackoff
+		}
+	}
+	return delay
+}
+
+// sleep waits for d or until ctx is cancelled, whichever is first.
+func sleep(ctx context.Context, d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+}

@@ -1,0 +1,42 @@
+// Package handler holds the business handlers the worker invokes.
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"[[ name_kebab ]]/internal/queue"
+	"[[ name_kebab ]]/internal/worker"
+)
+
+// Ledger records processed orders. A failure from Record is treated as transient.
+type Ledger interface {
+	Record(ctx context.Context, orderID string, amountCents int64) error
+}
+
+// Orders handles messages of the form {"order_id":"...","amount_cents":1234}.
+type Orders struct {
+	Ledger Ledger
+}
+
+type orderMessage struct {
+	OrderID     string `json:"order_id"`
+	AmountCents int64  `json:"amount_cents"`
+}
+
+// Handle implements worker.Handler. Malformed or invalid payloads are permanent failures.
+func (h Orders) Handle(ctx context.Context, m queue.Message) error {
+	var order orderMessage
+	if err := json.Unmarshal(m.Body, &order); err != nil {
+		return worker.Permanent(fmt.Errorf("decode order: %w", err))
+	}
+	if order.OrderID == "" || order.AmountCents <= 0 {
+		return worker.Permanent(errors.New("order needs order_id and a positive amount_cents"))
+	}
+	if err := h.Ledger.Record(ctx, order.OrderID, order.AmountCents); err != nil {
+		return fmt.Errorf("record order %s: %w", order.OrderID, err)
+	}
+	return nil
+}

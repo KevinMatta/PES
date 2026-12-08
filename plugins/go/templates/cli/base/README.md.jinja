@@ -1,0 +1,12 @@
+# [[ name ]]
+
+Go command-line tool ([[ profile ]] profile).
+
+## Setup
+`go mod download`
+
+## Run
+`go run ./cmd/[[ name_kebab ]] --help`
+
+## Test
+`go vet ./...`, `go tool staticcheck ./...`, `go tool revive -config revive.toml -set_exit_status ./...`, `go test ./...`

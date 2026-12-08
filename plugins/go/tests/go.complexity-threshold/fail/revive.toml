@@ -1,0 +1,2 @@
+[rule.cyclomatic]
+  arguments = [30]

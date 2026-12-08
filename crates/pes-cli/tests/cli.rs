@@ -542,7 +542,7 @@ fn e2e_generated_projects_build_test_and_validate() {
         eprintln!("skipped: set PES_E2E=1 to generate, build and test every stack");
         return;
     }
-    let stacks = std::env::var("PES_E2E_STACKS").unwrap_or_else(|_| "dotnet-api,dotnet-worker,dotnet-cli,angular,react,vue,svelte,dotnet-angular,node-api,node-cli,node-worker,python-service,python-cli,python-data,rust-cli,rust-service,rust-worker,infra-baseline".into());
+    let stacks = std::env::var("PES_E2E_STACKS").unwrap_or_else(|_| "dotnet-api,dotnet-worker,dotnet-cli,angular,react,vue,svelte,dotnet-angular,node-api,node-cli,node-worker,python-service,python-cli,python-data,rust-cli,rust-service,rust-worker,go-cli,go-service,go-worker,infra-baseline".into());
     for stack in stacks.split(',') {
         let ws = tempfile::tempdir().unwrap();
         let dir = ws.path().join("demo");

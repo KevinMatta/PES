@@ -1,0 +1,47 @@
+// Package commands holds the behaviour of each command. It knows nothing about flags or terminals.
+package commands
+
+import (
+	"strconv"
+	"strings"
+
+	"[[ name_kebab ]]/internal/apperr"
+)
+
+const maxNameLength = 64
+
+// Greet builds a greeting for name.
+func Greet(name string, shout bool) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", apperr.New(apperr.KindInvalid, "name must not be empty")
+	}
+	if len(name) > maxNameLength {
+		return "", apperr.New(apperr.KindInvalid, "name must be at most "+strconv.Itoa(maxNameLength)+" bytes")
+	}
+	greeting := "Hello, " + name + "!"
+	if shout {
+		greeting = strings.ToUpper(greeting)
+	}
+	return greeting, nil
+}
+
+// Sum adds decimal integers, rejecting non-numbers and overflow.
+func Sum(operands []string) (int64, error) {
+	if len(operands) == 0 {
+		return 0, apperr.New(apperr.KindInvalid, "sum needs at least one number")
+	}
+	var total int64
+	for _, operand := range operands {
+		value, err := strconv.ParseInt(operand, 10, 64)
+		if err != nil {
+			return 0, apperr.Wrap(apperr.KindInvalid, "not an integer: "+operand, err)
+		}
+		next := total + value
+		if (value > 0 && next < total) || (value < 0 && next > total) {
+			return 0, apperr.New(apperr.KindFailure, "sum overflows int64")
+		}
+		total = next
+	}
+	return total, nil
+}

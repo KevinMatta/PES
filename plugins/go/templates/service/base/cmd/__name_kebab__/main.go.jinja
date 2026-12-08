@@ -1,0 +1,50 @@
+// Command [[ name_kebab ]] is the composition root of the HTTP service.
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"[[ name_kebab ]]/internal/config"
+	"[[ name_kebab ]]/internal/domain"
+	"[[ name_kebab ]]/internal/server"
+	"[[ name_kebab ]]/internal/store"
+	"[[ name_kebab ]]/internal/transport/httpapi"
+)
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	boot := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		boot.Error("invalid configuration", "error", err)
+		return 2
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	items := domain.NewService(store.NewMemory(), domain.RandomID)
+	handler := httpapi.NewHandler(httpapi.Deps{Items: items, Logger: logger, Token: cfg.Token})
+
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.Addr)
+	if err != nil {
+		logger.Error("listen failed", "addr", cfg.Addr, "error", err)
+		return 1
+	}
+	logger.Info("listening", "addr", listener.Addr().String())
+	if err := server.Serve(ctx, server.New(handler), listener, cfg.ShutdownTimeout, logger); err != nil {
+		logger.Error("server failed", "error", err)
+		return 1
+	}
+	logger.Info("stopped")
+	return 0
+}

@@ -1,0 +1,12 @@
+# [[ name ]]
+
+Go HTTP service ([[ profile ]] profile).
+
+## Setup
+`go mod download`
+
+## Run
+`go run ./cmd/[[ name_kebab ]]` (configuration comes from environment variables, see `internal/config`).
+
+## Test
+`go vet ./...`, `go tool staticcheck ./...`, `go tool revive -config revive.toml -set_exit_status ./...`, `go test ./...`

@@ -1,0 +1,279 @@
+# Checks for the go plugin. Paths and globs are relative to the part directory (where go.mod lives).
+# Production code lives in cmd/ and internal/, tests in tests/.
+
+[[check]]
+id = "go.vet-clean"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "`go vet ./...` reports problems."
+fix = "Run `go vet ./...` and fix each diagnostic in code."
+kind = "command"
+tool = "go"
+run = ["go", "vet", "./..."]
+timeout_secs = 600
+
+[[check]]
+id = "go.staticcheck-clean"
+standard = "PES-QUAL-001"
+phase = "full"
+message = "staticcheck reports problems."
+fix = "Run `go tool staticcheck ./...` and fix each diagnostic; do not add //lint:ignore."
+kind = "command"
+tool = "go"
+run = ["go", "tool", "staticcheck", "./..."]
+timeout_secs = 900
+
+[[check]]
+id = "go.no-empty-interface"
+standard = "PES-QUAL-002"
+phase = "fast"
+message = "`interface{}` or `any` as a data type removes type safety."
+fix = "Declare a concrete struct, a small interface with methods, or a type parameter with a constraint."
+kind = "forbid_pattern"
+glob = "internal/domain/**/*.go"
+pattern = '\binterface\{\}|\bmap\[string\]any\b'
+
+[[check]]
+id = "go.format-test"
+standard = "PES-QUAL-003"
+phase = "fast"
+message = "The gofmt test is missing, so formatting is not enforced."
+fix = "Keep tests/hygiene_test.go with TestSourceIsGofmtFormatted."
+kind = "file_contains"
+glob = "tests/hygiene_test.go"
+pattern = 'func TestSourceIsGofmtFormatted'
+
+[[check]]
+id = "go.lint-config"
+standard = "PES-QUAL-004"
+phase = "fast"
+message = "revive.toml is missing."
+fix = "Restore revive.toml at the part root and run `go tool revive -config revive.toml ./...`."
+kind = "file_exists"
+paths = ["revive.toml"]
+
+[[check]]
+id = "go.revive-clean"
+standard = "PES-QUAL-004"
+phase = "full"
+message = "revive reports problems."
+fix = "Run `go tool revive -config revive.toml -set_exit_status ./...` and fix the code."
+kind = "command"
+tool = "go"
+run = ["go", "tool", "revive", "-config", "revive.toml", "-set_exit_status", "./..."]
+timeout_secs = 600
+
+[[check]]
+id = "go.version-pinned"
+standard = "PES-QUAL-005"
+phase = "fast"
+message = "go.mod does not pin the Go version."
+fix = "Add a `go 1.x.y` line to go.mod."
+kind = "file_contains"
+glob = "go.mod"
+pattern = '(?m)^go \d+\.\d+'
+
+[[check]]
+id = "go.lockfile-present"
+standard = "PES-QUAL-005"
+phase = "full"
+message = "go.sum is missing, so dependencies are not verified."
+fix = "Run `go mod tidy` and commit go.sum."
+kind = "file_exists"
+paths = ["go.sum"]
+
+[[check]]
+id = "go.file-size"
+standard = "PES-CLEAN-003"
+phase = "fast"
+message = "A Go source file exceeds 400 lines."
+fix = "Split the file by responsibility until each file is at most 400 lines."
+kind = "max_lines"
+glob = "{cmd,internal}/**/*.go"
+max = 400
+
+[[check]]
+id = "go.no-swallowed-errors"
+standard = "PES-CLEAN-005"
+phase = "fast"
+message = "An error is discarded with `_ =`, or code panics."
+fix = "Handle the error or return it wrapped with `%w`; do not panic outside main."
+kind = "forbid_pattern"
+glob = "{cmd,internal}/**/*.go"
+pattern = '^\s*_\s*=\s*err\b|\bpanic\('
+
+[[check]]
+id = "go.complexity-threshold"
+standard = "PES-CPLX-001"
+phase = "fast"
+message = "revive does not limit cyclomatic complexity to 10."
+fix = "In revive.toml set [rule.cyclomatic] arguments = [10]."
+kind = "file_contains"
+glob = "revive.toml"
+pattern = '(?s)\[rule\.cyclomatic\]\s*arguments\s*=\s*\[\s*([1-9]|10)\s*\]'
+
+[[check]]
+id = "go.nesting-threshold"
+standard = "PES-CPLX-002"
+phase = "fast"
+message = "revive does not limit control nesting."
+fix = "In revive.toml set [rule.max-control-nesting] arguments = [3]."
+kind = "file_contains"
+glob = "revive.toml"
+pattern = '(?s)\[rule\.max-control-nesting\]\s*arguments\s*=\s*\[\s*[1-4]\s*\]'
+
+[[check]]
+id = "go.parameter-threshold"
+standard = "PES-CPLX-003"
+phase = "fast"
+message = "revive does not limit the number of parameters."
+fix = "In revive.toml set [rule.argument-limit] arguments = [5]."
+kind = "file_contains"
+glob = "revive.toml"
+pattern = '(?s)\[rule\.argument-limit\]\s*arguments\s*=\s*\[\s*[1-5]\s*\]'
+
+[[check]]
+id = "go.function-length"
+standard = "PES-CPLX-004"
+phase = "fast"
+message = "revive does not limit function length."
+fix = "In revive.toml set [rule.function-length] arguments = [30, 60]."
+kind = "file_contains"
+glob = "revive.toml"
+pattern = '(?s)\[rule\.function-length\]\s*arguments\s*=\s*\['
+
+[[check]]
+id = "go.architecture-tests"
+standard = "PES-ARCH-001"
+phase = "fast"
+message = "Dependency rules are not tested."
+fix = "Add tests/architecture_test.go using assertNoImport for each forbidden dependency direction."
+kind = "file_contains"
+glob = "tests/architecture_test.go"
+pattern = 'assertNoImport\('
+
+[[check]]
+id = "go.no-business-logic-in-handlers"
+standard = "PES-ARCH-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "An HTTP handler touches storage directly."
+fix = "Handlers decode, validate and call internal/domain; the store is injected behind a domain interface."
+kind = "forbid_pattern"
+glob = "internal/transport/**/*.go"
+pattern = '/internal/store"|database/sql'
+
+[[check]]
+id = "go.tests-exist"
+standard = "PES-TEST-001"
+phase = "fast"
+message = "There are no behaviour tests."
+fix = "Add tests under tests/ with `func TestXxx(t *testing.T)`."
+kind = "file_contains"
+glob = "tests/**/*_test.go"
+pattern = 'func Test\w+\('
+
+[[check]]
+id = "go.tests-pass"
+standard = "PES-TEST-001"
+phase = "full"
+message = "`go test ./...` fails."
+fix = "Run `go test ./...` and fix the code or the test that describes the wrong behaviour."
+kind = "command"
+tool = "go"
+run = ["go", "test", "./..."]
+timeout_secs = 900
+
+[[check]]
+id = "go.no-tautological-asserts"
+standard = "PES-TEST-002"
+phase = "fast"
+message = "A test asserts nothing about behaviour or is skipped."
+fix = "Compare a real result with the expected value; remove t.Skip."
+kind = "forbid_pattern"
+glob = "tests/**/*_test.go"
+pattern = '\bif true\b|\bif false\b|t\.Skip(Now|f)?\('
+
+[[check]]
+id = "go.no-sleeps-in-tests"
+standard = "PES-TEST-007"
+phase = "fast"
+message = "A test sleeps, which makes it slow and flaky."
+fix = "Wait on a channel or inject the clock instead of time.Sleep."
+kind = "forbid_pattern"
+glob = "tests/**/*_test.go"
+pattern = 'time\.Sleep\('
+
+[[check]]
+id = "go.no-print"
+standard = "PES-OBS-001"
+phase = "fast"
+message = "Unstructured printing in internal/."
+fix = "Log with log/slog; the CLI writes only through its output package."
+kind = "forbid_pattern"
+glob = "internal/**/*.go"
+pattern = '\bfmt\.Print(ln|f)?\(|\blog\.Print'
+exclude = ["internal/output/**"]
+
+[[check]]
+id = "go.health-endpoint"
+standard = "PES-OBS-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "The service has no health endpoint."
+fix = "Register a GET /health handler in internal/transport/httpapi."
+kind = "file_contains"
+glob = "internal/transport/httpapi/health.go"
+pattern = 'health'
+
+[[check]]
+id = "go.problem-details"
+standard = "PES-API-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "Errors are not returned as RFC 9457 problem details."
+fix = "Write every error response as application/problem+json from one place."
+kind = "file_contains"
+glob = "internal/transport/httpapi/problem.go"
+pattern = 'application/problem\+json'
+
+[[check]]
+id = "go.input-validation"
+standard = "PES-SEC-002"
+phase = "fast"
+profiles = ["microservices"]
+message = "There is no input validation package."
+fix = "Validate every request body in internal/validation before calling the domain."
+kind = "file_contains"
+glob = "internal/validation/validation.go"
+pattern = 'func \w*Validate\w*|func Validate'
+
+[[check]]
+id = "go.govulncheck"
+standard = "PES-SEC-011"
+phase = "full"
+message = "govulncheck reports a vulnerable dependency or toolchain."
+fix = "Update the module or Go version named in the report, then run `go mod tidy`."
+kind = "command"
+tool = "go"
+run = ["go", "tool", "govulncheck", "./..."]
+timeout_secs = 600
+
+[[check]]
+id = "go.no-floating-versions"
+standard = "PES-DEP-001"
+phase = "fast"
+message = "go.mod uses a floating or local replacement."
+fix = "Require tagged versions and remove `replace` directives that point to a local path."
+kind = "forbid_pattern"
+glob = "go.mod"
+pattern = '=>\s+\.\.?/|\blatest\b'
+
+[[check]]
+id = "go.dependabot"
+standard = "PES-DEP-004"
+phase = "fast"
+message = "No automated dependency updates are configured."
+fix = "Add .github/dependabot.yml with the gomod ecosystem."
+kind = "file_exists"
+paths = [".github/dependabot.yml"]

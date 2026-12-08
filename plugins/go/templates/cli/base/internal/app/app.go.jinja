@@ -1,0 +1,59 @@
+// Package app wires parsing, commands and output together and maps errors to exit codes.
+package app
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strconv"
+
+	"[[ name_kebab ]]/internal/apperr"
+	"[[ name_kebab ]]/internal/cli"
+	"[[ name_kebab ]]/internal/commands"
+	"[[ name_kebab ]]/internal/output"
+)
+
+// Run executes one invocation and returns the process exit code.
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	err := execute(ctx, args, stdout)
+	if err == nil {
+		return apperr.ExitOK
+	}
+	if _, werr := fmt.Fprintf(stderr, "error: %v\n", err); werr != nil {
+		return apperr.ExitFailure
+	}
+	return apperr.ExitCode(err)
+}
+
+func execute(ctx context.Context, args []string, stdout io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return apperr.Wrap(apperr.KindFailure, "cancelled", err)
+	}
+	inv, err := cli.Parse(args)
+	if err != nil {
+		return err
+	}
+	switch inv.Command {
+	case "greet":
+		greeting, err := commands.Greet(inv.Name, inv.Shout)
+		if err != nil {
+			return err
+		}
+		return render(stdout, inv.JSON, greeting, map[string]string{"greeting": greeting})
+	case "sum":
+		total, err := commands.Sum(inv.Values)
+		if err != nil {
+			return err
+		}
+		return render(stdout, inv.JSON, strconv.FormatInt(total, 10), map[string]int64{"sum": total})
+	default:
+		return output.Line(stdout, cli.UsageText)
+	}
+}
+
+func render(w io.Writer, asJSON bool, text string, doc any) error {
+	if asJSON {
+		return output.JSON(w, doc)
+	}
+	return output.Line(w, text)
+}

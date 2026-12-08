@@ -1,0 +1,45 @@
+// Package store holds repository implementations.
+package store
+
+import (
+	"context"
+	"sync"
+
+	"[[ name_kebab ]]/internal/domain"
+)
+
+// Memory is a concurrency-safe in-memory repository. Replace it with a database adapter in production.
+type Memory struct {
+	mu    sync.RWMutex
+	items map[string]domain.Item
+}
+
+// NewMemory returns an empty repository.
+func NewMemory() *Memory {
+	return &Memory{items: make(map[string]domain.Item)}
+}
+
+// Create stores item.
+func (m *Memory) Create(ctx context.Context, item domain.Item) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.items[item.ID] = item
+	return nil
+}
+
+// Get returns the item or domain.ErrNotFound.
+func (m *Memory) Get(ctx context.Context, id string) (domain.Item, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.Item{}, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	item, ok := m.items[id]
+	if !ok {
+		return domain.Item{}, domain.ErrNotFound
+	}
+	return item, nil
+}

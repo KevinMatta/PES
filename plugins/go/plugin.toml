@@ -1,0 +1,44 @@
+id = "go"
+name = "Go"
+version = "0.1.0"
+kind = "backend"
+languages = ["go"]
+tags = ["go", "backend"]
+detect = ["**/go.mod"]
+
+[[tool]]
+name = "go"
+version_args = ["version"]
+min_major = 1
+purpose = "build, test, vet, gofmt; staticcheck, revive and govulncheck run through `go tool` (Go 1.27 or newer, pinned in go.mod)"
+install_hint = "https://go.dev/dl/"
+
+[[stack]]
+id = "go-cli"
+description = "Go command-line tool: stdlib flag parsing, command layer separated from parsing and output, typed errors mapped to exit codes, in-process CLI tests"
+template = "templates/cli"
+default_profile = "cli"
+profiles = ["cli"]
+architectures = ["layered-commands"]
+setup = [["go", "mod", "download"]]
+verify = [["go", "vet", "./..."], ["go", "tool", "staticcheck", "./..."], ["go", "tool", "revive", "-config", "revive.toml", "-set_exit_status", "./..."], ["go", "test", "./..."]]
+
+[[stack]]
+id = "go-service"
+description = "Go HTTP service on net/http (Go 1.22+ ServeMux patterns): slog JSON logs, graceful shutdown, health endpoint, input validation, RFC 9457 problem details, deny-by-default bearer auth, httptest tests"
+template = "templates/service"
+default_profile = "microservices"
+profiles = ["microservices"]
+architectures = ["service"]
+setup = [["go", "mod", "download"]]
+verify = [["go", "vet", "./..."], ["go", "tool", "staticcheck", "./..."], ["go", "tool", "revive", "-config", "revive.toml", "-set_exit_status", "./..."], ["go", "test", "./..."]]
+
+[[stack]]
+id = "go-worker"
+description = "Go background worker: queue interface with retries, dead letters, idempotent handlers and context-based graceful shutdown"
+template = "templates/worker"
+default_profile = "worker-service"
+profiles = ["worker-service"]
+architectures = ["handler-pipeline"]
+setup = [["go", "mod", "download"]]
+verify = [["go", "vet", "./..."], ["go", "tool", "staticcheck", "./..."], ["go", "tool", "revive", "-config", "revive.toml", "-set_exit_status", "./..."], ["go", "test", "./..."]]
