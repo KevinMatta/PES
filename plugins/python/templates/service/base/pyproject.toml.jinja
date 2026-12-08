@@ -22,6 +22,10 @@ dev = [
   "ruff==0.17.6",
 ]
 
+# FastAPI 0.165.0 still imports the module that opentelemetry-api 1.46 deprecates.
+[tool.uv]
+constraint-dependencies = ["opentelemetry-api<1.46"]
+
 # ---------------------------------------------------------------- ruff (QUAL-001/003/004, CPLX-*, SEC-*, OBS-001)
 [tool.ruff]
 line-length = 100
