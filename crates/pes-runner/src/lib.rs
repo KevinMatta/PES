@@ -281,7 +281,7 @@ fn run_check(
             let f = if found { vec![] } else { vec![finding(check, Some(paths.join(" | ")), None)] };
             Ok(done(check, f))
         }
-        CheckKind::FileContains { glob, pattern } => {
+        CheckKind::FileContains { glob, pattern, any } => {
             let re = compile(pattern)?;
             let matcher = files::glob(glob)?;
             let files = scoped_files(cache);
@@ -298,6 +298,8 @@ fn run_check(
                 let text = std::fs::read_to_string(part_root.join(rel)).unwrap_or_default();
                 if !re.is_match(&text) {
                     findings.push(finding(check, Some(rel.clone()), Some(format!("missing pattern: {pattern}"))));
+                } else if *any {
+                    return Ok(done(check, Vec::new()));
                 }
             }
             Ok(done(check, findings))

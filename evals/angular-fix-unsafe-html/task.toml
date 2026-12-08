@@ -32,5 +32,6 @@ id = "eval.xss-spec"
 standard = "EVAL"
 kind = "file_contains"
 glob = "src/app/features/comments/*.spec.ts"
+any = true
 pattern = "onerror"
 message = "No spec covers a markup payload such as <img onerror>."

@@ -13,3 +13,4 @@
 - Packs: private content directories (`PES_PACKS`, `~/.pes/packs/`) layered on the catalogue; add-only, `pes info packs`.
 - `pes ui open|snapshot|click|fill|expect|screenshot|errors|close`: agents use the running app over the Chrome DevTools Protocol (skill `ui-verification`).
 - React: no effects outside `src/core` (PES-FE-011), no comments (PES-DOC-007), `FEATURES.md` feature map (PES-AI-007).
+- Checks: `file_contains` accepts `any = true`; fixes eval assertions that failed correct solutions by requiring the pattern in every file.

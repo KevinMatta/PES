@@ -119,7 +119,13 @@ pub enum CheckKind {
     /// At least one of `paths` must exist.
     FileExists { paths: Vec<String> },
     /// At least one file matches `glob`, and every match contains `pattern` (regex).
-    FileContains { glob: String, pattern: String },
+    /// With `any`, one match containing it is enough.
+    FileContains {
+        glob: String,
+        pattern: String,
+        #[serde(default)]
+        any: bool,
+    },
     /// No file matching `glob` (minus `exclude`) may match `pattern` (regex).
     ForbidPattern {
         glob: String,

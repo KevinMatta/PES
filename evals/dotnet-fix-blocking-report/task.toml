@@ -38,5 +38,6 @@ id = "eval.report-has-test"
 standard = "EVAL"
 kind = "file_contains"
 glob = "tests/**/*.cs"
+any = true
 pattern = "HttpMessageHandler"
 message = "No test uses a fake HttpMessageHandler for ReportService."

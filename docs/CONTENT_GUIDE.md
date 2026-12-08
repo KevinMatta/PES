@@ -120,7 +120,7 @@ kind = "file_contains"                 # + kind-specific fields below
 ```
 Kinds (paths/globs are relative to the part directory; globs use forward slashes, `**` allowed):
 - `file_exists`      `paths = ["a", "b"]` — at least one exists.
-- `file_contains`    `glob`, `pattern` (Rust regex; use `(?m)`/`(?s)` flags) — at least one file matches the glob and **every** match contains the pattern.
+- `file_contains`    `glob`, `pattern` (Rust regex; use `(?m)`/`(?s)` flags) — at least one file matches the glob and **every** match contains the pattern. Set `any = true` when one matching file is enough (eval assertions such as "some test covers X").
 - `forbid_pattern`   `glob`, `pattern`, `exclude = [globs]` — no matching line anywhere (reported with `file:line`).
 - `max_lines`        `glob`, `max`, `exclude`.
 - `command`          `run = ["dotnet","build","-warnaserror"]` (first element is the program; **must equal `tool`**), `tool = "dotnet"`, optional `cwd`, `timeout_secs`. Non-zero exit = failure. Skipped when the tool is missing. Use `phase = "full"`.

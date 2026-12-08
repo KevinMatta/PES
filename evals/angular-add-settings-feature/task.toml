@@ -23,6 +23,7 @@ id = "eval.settings-validation"
 standard = "EVAL"
 kind = "file_contains"
 glob = "src/app/features/settings/**/*.ts"
+any = true
 pattern = 'Validators\.minLength|minLength'
 message = "No minimum-length validation exists under features/settings."
 
@@ -31,5 +32,6 @@ id = "eval.settings-tests"
 standard = "EVAL"
 kind = "file_contains"
 glob = "src/app/features/settings/**/*.spec.ts"
+any = true
 pattern = "(?is)displayName.*(invalid|error|required|minlength)"
 message = "No spec under features/settings asserts displayName validation."
