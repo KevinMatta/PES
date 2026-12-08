@@ -49,7 +49,7 @@ profiles/      project profiles and composite stacks
 skills/        portable Agent Skills (SKILL.md)
 instructions/  canonical protocol fragments rendered into AGENTS.md
 evals/         reference tasks for agent evaluation
-docs/          HOW_IT_WORKS.md, DESIGN.md, RESEARCH.md, GOVERNANCE.md, CONTENT_GUIDE.md, adr/
+docs/          HOW_IT_WORKS.md, RESEARCH.md, GOVERNANCE.md, CONTENT_GUIDE.md, adr/
 ```
 Content is embedded in the binary; set `PES_HOME=<checkout>` to read it from disk while authoring.
 
@@ -58,7 +58,3 @@ Content is embedded in the binary; set `PES_HOME=<checkout>` to read it from dis
 - A standard: see `docs/CONTENT_GUIDE.md`. A mandatory standard needs an executable check or a `manual_review_reason`.
 - An ecosystem: add `plugins/<id>/` (manifest, templates, `checks.toml`, fixtures). No engine changes.
 - A rule from a mistake: `pes learn "..."`, then follow the checklist it produces.
-
-## Status
-
-See `PROGRESS.md`.

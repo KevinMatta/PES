@@ -16,6 +16,6 @@ Use as a coverage list. `pes standards show <ID>` for details. "Review" means no
 | A10 Server-Side Request Forgery | none specific | Review: any outbound request built from user input; allow-list hosts, block internal ranges |
 
 Notes
-- The ids above exist in docs/standards-plan.md. Coverage in a given project depends on which plugins define checks; run `pes standards show <ID>` for the enforcement actually present.
+- The ids above are catalogue standard ids. Coverage in a given project depends on which plugins define checks; run `pes standards show <ID>` for the enforcement actually present.
 - Categories A04 and A10 have no dedicated executable check: they are judgment work and belong in the spec's security section and in review.
 - If a finding class recurs, convert it into a check via `pes learn "<problem>"` rather than listing it here.

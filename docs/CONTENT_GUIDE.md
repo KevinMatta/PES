@@ -17,7 +17,7 @@ Never edit `crates/` (Rust) — report engine problems to the lead instead.
 
 ```
 +++
-id = "PES-CPLX-001"            # PES-<CAT>-<NNN>, unique; exactly the ids in docs/standards-plan.md
+id = "PES-CPLX-001"            # PES-<CAT>-<NNN>, unique across the catalogue
 name = "Cyclomatic complexity limit"
 category = "complexity"        # directory name
 level = "mandatory"            # mandatory | recommended | contextual

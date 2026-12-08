@@ -5,3 +5,10 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Local working notes, never published
+/context.md
+/PROGRESS.md
+/docs/standards-plan.md
+/docs/DESIGN.md
+/.local/
