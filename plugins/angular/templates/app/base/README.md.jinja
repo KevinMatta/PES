@@ -14,7 +14,9 @@ npm install     # first time (creates package-lock.json); use `npm ci` in CI
 ## Run
 
 ```bash
-npm start       # dev server on http://localhost:4200
+npm start       # dev server on http://localhost:4200 (proxies /api to the mock backend)
+npm run api     # in-memory stand-in for the backend; change proxy.conf.json to use a real one
+pes flow run    # replay the user journeys in flows/ against the running app
 npm run build   # production build into dist/ (enforces the bundle budgets in angular.json)
 ```
 

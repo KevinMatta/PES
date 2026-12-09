@@ -1,0 +1,167 @@
+using [[ Name ]].Worker.Abstractions;
+using [[ Name ]].Worker.Hosting;
+using [[ Name ]].Worker.Infrastructure;
+using [[ Name ]].Worker.Pipeline;
+
+namespace [[ Name ]].Worker.Tests;
+
+public sealed class ResilienceTests : IDisposable
+{
+    private readonly string _healthFile = Path.Combine(Path.GetTempPath(), $"[[ name_kebab ]]-{Guid.NewGuid():N}.health");
+
+    public void Dispose()
+    {
+        File.Delete(_healthFile);
+    }
+
+    private IHost CreateHost(Dictionary<string, string?> settings, IMessageBroker? broker = null)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        settings.TryAdd("Worker:HealthFile", _healthFile);
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddWorker(builder.Configuration);
+        if (broker is not null)
+        {
+            builder.Services.AddSingleton(broker);
+        }
+
+        return builder.Build();
+    }
+
+    [Theory]
+    [InlineData("MaxConcurrency", "0")]
+    [InlineData("MaxAttempts", "0")]
+    [InlineData("RetryDelay", "-00:00:01")]
+    [InlineData("ErrorBackoff", "-00:00:01")]
+    [InlineData("DemoProducerInterval", "-00:00:01")]
+    [InlineData("ShutdownTimeout", "00:00:00")]
+    [InlineData("HealthPeriod", "00:00:00")]
+    public void Invalid_settings_stop_the_host_from_starting(string setting, string value)
+    {
+        var settings = new Dictionary<string, string?> { [$"Worker:{setting}"] = value };
+
+        var error = Assert.Throws<OptionsValidationException>(() => CreateHost(settings).Dispose());
+
+        Assert.Contains("Worker", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_smallest_allowed_settings_are_accepted()
+    {
+        using var host = CreateHost(new()
+        {
+            ["Worker:MaxConcurrency"] = "1",
+            ["Worker:MaxAttempts"] = "1",
+            ["Worker:RetryDelay"] = "00:00:00",
+        });
+
+        Assert.Equal(1, host.Services.GetRequiredService<IOptions<WorkerOptions>>().Value.MaxConcurrency);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("Healthy", false)]
+    [InlineData("Unhealthy\n{now}", false)]
+    [InlineData("Healthy\nnot-a-date", false)]
+    [InlineData("Healthy\n2000-01-01T00:00:00Z", false)]
+    [InlineData("Degraded\n{now}", true)]
+    public void The_probe_accepts_only_a_recent_working_report(string content, bool expected)
+    {
+        var now = TimeProvider.System.GetUtcNow().ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        File.WriteAllText(_healthFile, content.Replace("{now}", now, StringComparison.Ordinal));
+
+        Assert.Equal(expected, HealthFileProbe.Check(_healthFile, TimeSpan.FromMinutes(1), TimeProvider.System));
+    }
+
+    [Fact]
+    public void The_probe_exit_code_follows_the_report_file()
+    {
+        string[] args = [$"--Worker:HealthFile={_healthFile}", "--Worker:HealthPeriod=00:01:00"];
+
+        var missing = HealthFileProbe.Run(args);
+        File.WriteAllText(_healthFile, $"Healthy\n{TimeProvider.System.GetUtcNow():O}");
+
+        Assert.Equal(1, missing);
+        Assert.Equal(0, HealthFileProbe.Run(args));
+    }
+
+    [Fact]
+    public void A_blank_health_file_setting_falls_back_to_the_temp_folder()
+    {
+        Assert.StartsWith(Path.GetTempPath(), HealthFileProbe.ResolvePath("  "), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_broken_queue_degrades_health_and_does_not_block_shutdown()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var host = CreateHost(new() { ["Worker:ErrorBackoff"] = "00:05:00" }, new BrokenBroker());
+        var health = host.Services.GetRequiredService<WorkerHealth>();
+
+        await host.StartAsync(cancellationToken);
+        await WaitUntilAsync(() => health.ConsecutiveFailures > 0, cancellationToken);
+        var report = await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync(cancellationToken);
+        await host.StopAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+
+        Assert.Equal(HealthStatus.Degraded, report.Status);
+        Assert.Equal(0, health.RunningLoops);
+    }
+
+    [Fact]
+    public async Task A_queue_that_recovers_is_polled_again()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var broker = new BrokenBroker();
+        using var host = CreateHost(new() { ["Worker:ErrorBackoff"] = "00:00:00.001", ["Worker:MaxConcurrency"] = "1" }, broker);
+
+        await host.StartAsync(cancellationToken);
+        await WaitUntilAsync(() => broker.Receives > 2, cancellationToken);
+        await host.StopAsync(cancellationToken);
+
+        Assert.True(broker.Receives > 2);
+    }
+
+    [Fact]
+    public async Task The_demo_producer_publishes_when_it_has_an_interval()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var host = CreateHost(new() { ["Worker:DemoProducerInterval"] = "00:00:00.010" });
+        var ledger = host.Services.GetRequiredService<InMemoryItemLedger>();
+
+        await host.StartAsync(cancellationToken);
+        await WaitUntilAsync(() => ledger.Processed.Count > 0, cancellationToken);
+        await host.StopAsync(cancellationToken);
+
+        Assert.NotEmpty(ledger.Processed);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
+        while (!condition())
+        {
+            await timer.WaitForNextTickAsync(timeout.Token);
+        }
+    }
+
+    private sealed class BrokenBroker : IMessageBroker
+    {
+        private int _receives;
+
+        public int Receives => Volatile.Read(ref _receives);
+
+        public ValueTask<QueueMessage> ReceiveAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _receives);
+            throw new InvalidOperationException("the queue is down");
+        }
+
+        public ValueTask CompleteAsync(QueueMessage message, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask AbandonAsync(QueueMessage message, bool countsAsAttempt, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DeadLetterAsync(QueueMessage message, string reason, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+}

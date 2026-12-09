@@ -1,0 +1,13 @@
+user: Order an item that is in the catalog
+code: src/[[ Name ]].Modules.Orders
+
+header Authorization: Bearer ${API_TOKEN}
+POST /api/items {"name": "Widget ${unique}", "quantity": 3}
+expect-status 201
+save item id
+POST /api/orders {"itemId": "${item}", "quantity": 2}
+expect-status 201
+save order id
+GET /api/orders/${order}
+expect-status 200
+expect "${item}"

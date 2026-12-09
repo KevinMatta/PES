@@ -4,6 +4,7 @@
 pub mod error;
 pub mod exceptions;
 pub mod finding;
+pub mod flow;
 pub mod fs;
 pub mod profile;
 pub mod project;

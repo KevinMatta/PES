@@ -2,7 +2,6 @@ using [[ Name ]].Domain.Items;
 
 namespace [[ Name ]].Application.Items;
 
-/// <summary>Persistence port owned by the application layer; Infrastructure implements it.</summary>
 public interface IItemRepository
 {
     Task AddAsync(Item item, CancellationToken cancellationToken);

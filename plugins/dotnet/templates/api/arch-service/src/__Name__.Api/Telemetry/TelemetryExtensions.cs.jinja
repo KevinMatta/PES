@@ -5,10 +5,6 @@ namespace [[ Name ]].Api.Telemetry;
 
 internal static class TelemetryExtensions
 {
-    /// <summary>
-    /// Traces ASP.NET Core requests and the service's own <see cref="ServiceTelemetry.Source"/>.
-    /// Spans are exported over OTLP only when OTEL_EXPORTER_OTLP_ENDPOINT is set, so local runs and tests stay quiet.
-    /// </summary>
     public static IServiceCollection AddServiceTelemetry(this IServiceCollection services)
     {
         services.AddOpenTelemetry()

@@ -7,7 +7,8 @@
 - Forms are controlled, validated with a pure function, show an accessible error (`aria-invalid`, `aria-describedby`, `role="alert"`) and have a label per control.
 - Never use `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `console.*`.
 - No `useEffect` outside `src/core` (derive in render, act in handlers, load with `core/hooks/use-resource`). No comments in `src/` except `// why:` for external constraints.
-- Find features in `FEATURES.md`; verify UI changes by using the app with `pes ui` (skill `ui-verification`).
+- Find features in `FEATURES.md` (generated: `pes flow map`). Every journey is a file in `flows/`; verify with `npm run api`, `npm run dev`, `pes flow run`, and explore with `pes ui` (skill `ui-verification`).
+- Tests cover limits and failures, not only success; `npm test` fails below the branch coverage floor.
 - Routes are lazy: add a feature page with `lazy: async () => ({ Component: (await import(...)).Page })` in `src/app/routes.tsx`; never import a feature page statically.
 - Tests sit next to the code as `*.test.ts(x)`, query by role/label (Testing Library), stub `fetch` with `vi.stubGlobal`, and use no real timers or network.
 - Pinned toolchain: React 19, Vite 8, TypeScript ~6.0, Vitest 5, ESLint 9 (eslint-plugin-jsx-a11y does not support ESLint 10 yet); `npm install --save-exact` only when justified, commit `package-lock.json`.

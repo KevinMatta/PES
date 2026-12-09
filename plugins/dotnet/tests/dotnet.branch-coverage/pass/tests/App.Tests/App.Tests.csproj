@@ -1,0 +1,1 @@
+<Project><PropertyGroup><TestingPlatformCommandLineArguments>--coverlet --coverlet-threshold 90 --coverlet-threshold-type branch</TestingPlatformCommandLineArguments></PropertyGroup></Project>

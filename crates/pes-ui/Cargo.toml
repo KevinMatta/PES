@@ -7,11 +7,13 @@ description = "Drive a running web app over the Chrome DevTools Protocol so agen
 
 [dependencies]
 anyhow.workspace = true
+pes-core.workspace = true
 base64 = "0.23.1"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+ureq = { version = "3", default-features = false }
 which.workspace = true
 
 [lints]

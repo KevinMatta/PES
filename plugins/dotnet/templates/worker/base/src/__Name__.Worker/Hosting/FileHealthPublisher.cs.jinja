@@ -2,10 +2,6 @@ using [[ Name ]].Worker.Pipeline;
 
 namespace [[ Name ]].Worker.Hosting;
 
-/// <summary>
-/// Health reporting without an HTTP port: writes the overall status and a timestamp to a file on every health publication.
-/// `dotnet [[ Name ]].Worker.dll --healthcheck` (see <see cref="HealthFileProbe"/>) turns that file into an exit code for container probes.
-/// </summary>
 public sealed class FileHealthPublisher(IOptions<WorkerOptions> options, TimeProvider time) : IHealthCheckPublisher
 {
     public async Task PublishAsync(HealthReport report, CancellationToken cancellationToken)

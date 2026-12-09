@@ -9,3 +9,6 @@
 - Tests sit next to the code as `*.spec.ts`, assert behaviour (rendered DOM, emitted outputs, HTTP requests via `HttpTestingController`), and use no real timers or network.
 - Adding a feature: copy the `features/tasks` structure, register it with a lazy route in `app.routes.ts`, add specs, run lint + test + build.
 - Pinned toolchain: Angular 22, TypeScript ~6.0, Vitest 5, ESLint 10; add dependencies with `npm install --save-exact` only when justified, commit `package-lock.json`.
+- No effects (`effect`, `afterRenderEffect`) outside `src/app/core`; derive with `computed`/`linkedSignal`. No comments in `src/` except `// why:` for external constraints.
+- Find features in `FEATURES.md` (generated: `pes flow map`). Every journey is a file in `flows/`; verify with `npm run api`, `npm start`, `pes flow run`.
+- Tests cover limits and failures, not only success; `npm test` fails below the branch coverage floor.

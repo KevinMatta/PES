@@ -1,7 +1,5 @@
-
 namespace [[ Name ]].Worker.Hosting;
 
-/// <summary>Reads the file written by <see cref="FileHealthPublisher"/>: healthy or degraded and recent means exit code 0.</summary>
 public static class HealthFileProbe
 {
     private const string DefaultFileName = "[[ name_kebab ]]-worker.health";
@@ -9,7 +7,6 @@ public static class HealthFileProbe
     public static string ResolvePath(string configured)
         => string.IsNullOrWhiteSpace(configured) ? Path.Combine(Path.GetTempPath(), DefaultFileName) : configured;
 
-    /// <summary>Probe entry point: reads the same configuration the worker uses (appsettings.json and environment variables).</summary>
     public static int Run(string[] args)
     {
         var configuration = new ConfigurationBuilder()
@@ -24,7 +21,6 @@ public static class HealthFileProbe
         return Check(path, period * 3, TimeProvider.System) ? 0 : 1;
     }
 
-    /// <summary>True when the file exists, reports Healthy or Degraded, and is not older than <paramref name="maxAge"/>.</summary>
     public static bool Check(string path, TimeSpan maxAge, TimeProvider time)
     {
         if (!File.Exists(path))

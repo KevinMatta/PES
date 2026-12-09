@@ -5,9 +5,9 @@ category = "documentation"
 level = "mandatory"
 layer = "static"
 summary = "Do not write comments in source; only `why:` notes about external constraints."
-applies_to = ["react"]
+applies_to = ["react", "angular", "dotnet"]
 version = "1.0.0"
-tools = ["ESLint", "pes validate"]
+tools = ["ESLint", "pes validate (C# parser)"]
 exceptions = "none"
 +++
 ## Rationale
@@ -26,4 +26,5 @@ setTimeout(retry, 500);
 ```
 
 ## Enforcement
-React: ESLint `pes/no-comments` with inline disables ignored (check `react.no-comments-rule`).
+React and Angular: ESLint `pes/no-comments` with inline disables ignored.
+.NET: `pes validate` parses `src/**/*.cs` and rejects every comment, XML documentation included.

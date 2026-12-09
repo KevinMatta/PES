@@ -4,7 +4,6 @@ using [[ Name ]].Domain.Items;
 
 namespace [[ Name ]].Infrastructure;
 
-/// <summary>Replace with a real adapter when a database is added (versioned migrations are required, DB-001).</summary>
 public sealed class InMemoryItemRepository : IItemRepository
 {
     private readonly ConcurrentDictionary<Guid, Item> _items = new();

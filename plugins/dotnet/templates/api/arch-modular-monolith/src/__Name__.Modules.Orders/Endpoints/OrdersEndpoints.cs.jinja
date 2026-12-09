@@ -3,10 +3,7 @@ using [[ Name ]].Modules.Orders.Application;
 
 namespace [[ Name ]].Modules.Orders.Endpoints;
 
-/// <summary>
-/// Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.
-/// Keep request types public: the validation source generator skips internal types.
-/// </summary>
+// why: the validation source generator skips internal request types
 public sealed record PlaceOrderRequest(
     [property: Required] Guid? ItemId,
     [property: Range(1, 100)] int Quantity);

@@ -579,8 +579,27 @@ pattern = "(?s)noInlineConfig:\\s*true.*'pes/no-comments':\\s*'error'"
 id = "react.feature-map"
 standard = "PES-AI-007"
 phase = "fast"
-message = "There is no FEATURES.md map of what users can do."
-fix = "Add FEATURES.md with one row per feature: what the user can do, route, folder and how to check it with `pes ui`."
+message = "A page has no flow, or FEATURES.md does not match flows/."
+fix = "Add a file under flows/ for the journey (user:, code:, route:, steps), then run `pes flow map`."
+kind = "feature_map"
+features = "src/features/**/*Page.tsx"
+
+[[check]]
+id = "react.branch-coverage"
+standard = "PES-TEST-011"
+phase = "fast"
+message = "Tests do not enforce a branch coverage floor."
+fix = "In vite.config.ts set test.coverage.thresholds.branches to 80 or more, and keep `vitest run --coverage` as the test script."
 kind = "file_contains"
-glob = "FEATURES.md"
-pattern = 'src/features/'
+glob = "vite.config.ts"
+pattern = 'thresholds:\s*\{\s*branches:\s*(8\d|9\d|100)\b'
+
+[[check]]
+id = "react.coverage-in-test-script"
+standard = "PES-TEST-011"
+phase = "fast"
+message = "`npm test` does not measure coverage, so the floor is never applied."
+fix = 'Set "test": "vitest run --coverage" in package.json.'
+kind = "file_contains"
+glob = "package.json"
+pattern = '"test":\s*"[^"]*--coverage'

@@ -47,6 +47,18 @@ public sealed class ItemsEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     [Fact]
+    public async Task Listing_includes_an_item_at_the_quantity_limit_with_its_name_trimmed()
+    {
+        using var client = factory.CreateAuthenticatedClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsJsonAsync("/api/items", new { Name = "  listed  ", Quantity = 1000 }, cancellationToken);
+
+        var all = await client.GetFromJsonAsync<List<Item>>("/api/items", cancellationToken);
+
+        Assert.Contains(all!, item => item.Name == "listed" && item.Quantity == 1000);
+    }
+
+    [Fact]
     public async Task Unknown_item_returns_not_found()
     {
         using var client = factory.CreateAuthenticatedClient();

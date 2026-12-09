@@ -1,6 +1,5 @@
 namespace [[ Name ]].Modules.Orders.Contracts;
 
-/// <summary>The only way other modules may talk to the Orders module.</summary>
 public interface IOrdersApi
 {
     Task<OrderSummary?> FindOrderAsync(Guid id, CancellationToken cancellationToken);

@@ -4,12 +4,10 @@ using [[ Name ]].Domain.Items;
 
 namespace [[ Name ]].Api.Endpoints;
 
-/// <summary>Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.</summary>
 public sealed record CreateItemRequest(
     [property: Required, StringLength(100, MinimumLength = 1)] string Name,
     [property: Range(1, 1000)] int Quantity);
 
-/// <summary>Response DTO: domain objects never cross the HTTP boundary (API-001).</summary>
 public sealed record ItemResponse(Guid Id, string Name, int Quantity)
 {
     internal static ItemResponse From(Item item) => new(item.Id, item.Name, item.Quantity);

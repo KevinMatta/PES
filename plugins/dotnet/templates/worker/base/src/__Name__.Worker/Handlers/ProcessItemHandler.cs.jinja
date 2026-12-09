@@ -2,7 +2,6 @@ using [[ Name ]].Worker.Abstractions;
 
 namespace [[ Name ]].Worker.Handlers;
 
-/// <summary>Sample handler for "item.process". Replace its body with real work; keep the effect repeatable (upsert, not append).</summary>
 public sealed partial class ProcessItemHandler(IItemLedger ledger, ILogger<ProcessItemHandler> logger) : IMessageHandler
 {
     public const string Type = "item.process";

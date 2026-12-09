@@ -5,6 +5,7 @@
 //! lock validity) run in-process. `command` checks run real tools (dotnet, npx, ...) and
 //! are skipped, with a note, when the tool is not installed.
 
+mod comments;
 pub mod diff;
 mod exec;
 mod files;
@@ -15,6 +16,7 @@ pub use tools::{check_tool, ToolStatus};
 
 use pes_agents::{expected_files, AgentInput};
 use pes_assets::Bundle;
+use pes_core::flow;
 use pes_core::{
     CheckResult, Exceptions, Finding, Level, Part, PesError, Profile, ProjectConfig, Report, Result, Severity, Status, PES_DIR, PES_VERSION,
 };
@@ -222,6 +224,33 @@ fn apply_exceptions(project: &LoadedProject, mut r: CheckResult, part_dir: &str)
     r
 }
 
+fn feature_map_problems(check: &CheckDef, part_root: &Path, pages: &[String]) -> Vec<Finding> {
+    let problem = |location: &str, detail: String| finding(check, Some(location.to_string()), Some(detail));
+    let flows = match flow::load(part_root) {
+        Ok(flows) => flows,
+        Err(error) => return vec![problem(flow::FLOWS_DIR, error)],
+    };
+    if pages.is_empty() && flows.is_empty() {
+        return Vec::new();
+    }
+    let mut findings: Vec<Finding> = pages
+        .iter()
+        .filter(|page| !flow::covers(&flows, page))
+        .map(|page| problem(page, "no flow has a `code:` line for it".into()))
+        .collect();
+    findings.extend(
+        flows
+            .iter()
+            .filter(|f| !part_root.join(&f.code).exists())
+            .map(|f| problem(&format!("{}/{}.flow", flow::FLOWS_DIR, f.name), format!("`code: {}` does not exist", f.code))),
+    );
+    let current = std::fs::read_to_string(part_root.join(flow::MAP_FILE)).unwrap_or_default().replace("\r\n", "\n");
+    if current != flow::render_map(&flows) {
+        findings.push(problem(flow::MAP_FILE, "out of date: run `pes flow map`".into()));
+    }
+    findings
+}
+
 fn finding(check: &CheckDef, location: Option<String>, detail: Option<String>) -> Finding {
     Finding {
         standard: check.standard.clone(),
@@ -300,6 +329,29 @@ fn run_check(
                     findings.push(finding(check, Some(rel.clone()), Some(format!("missing pattern: {pattern}"))));
                 } else if *any {
                     return Ok(done(check, Vec::new()));
+                }
+            }
+            Ok(done(check, findings))
+        }
+        CheckKind::FeatureMap { features } => {
+            if opts.scope.is_some() {
+                return Ok(result(check, Status::Skipped, vec![], Some("not file-scoped".into())));
+            }
+            let matcher = files::glob(features)?;
+            let pages: Vec<String> = scoped_files(cache).into_iter().filter(|f| matcher.is_match(f.as_str())).collect();
+            Ok(done(check, feature_map_problems(check, part_root, &pages)))
+        }
+        CheckKind::NoComments { glob, exclude } => {
+            let matcher = files::glob(glob)?;
+            let excluded = exclude.iter().map(|e| files::glob(e)).collect::<Result<Vec<_>>>()?;
+            let mut findings = Vec::new();
+            for rel in scoped_files(cache) {
+                if !matcher.is_match(rel.as_str()) || excluded.iter().any(|e| e.is_match(rel.as_str())) {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(part_root.join(&rel)) else { continue };
+                for line in comments::banned_in_csharp(&text) {
+                    findings.push(finding(check, Some(format!("{rel}:{line}")), None));
                 }
             }
             Ok(done(check, findings))

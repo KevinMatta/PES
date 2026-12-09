@@ -68,6 +68,8 @@ pub enum Command {
     Adr(AdrArgs),
     /// Use a running web app: open, snapshot, click, fill, screenshot
     Ui(UiArgs),
+    /// Run the user journeys in `flows/` and generate FEATURES.md from them
+    Flow(FlowArgs),
 }
 
 #[derive(Args)]
@@ -537,4 +539,32 @@ pub enum UiAction {
     Errors,
     /// Close the browser
     Close,
+}
+
+#[derive(Args)]
+pub struct FlowArgs {
+    #[command(subcommand)]
+    pub action: FlowAction,
+}
+
+#[derive(Subcommand)]
+pub enum FlowAction {
+    /// Run the flows against the running app
+    Run {
+        /// Only flows whose name contains this
+        filter: Option<String>,
+        /// Base URL of the app (default: the content of flows/base.url)
+        #[arg(long)]
+        base: Option<String>,
+        #[arg(long, default_value = ".")]
+        path: std::path::PathBuf,
+    },
+    /// Write FEATURES.md from the flows
+    Map {
+        /// Fail instead of writing when FEATURES.md is out of date
+        #[arg(long)]
+        check: bool,
+        #[arg(long, default_value = ".")]
+        path: std::path::PathBuf,
+    },
 }

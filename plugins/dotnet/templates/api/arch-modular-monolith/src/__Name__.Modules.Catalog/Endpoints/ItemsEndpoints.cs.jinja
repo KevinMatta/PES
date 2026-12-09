@@ -3,10 +3,7 @@ using [[ Name ]].Modules.Catalog.Application;
 
 namespace [[ Name ]].Modules.Catalog.Endpoints;
 
-/// <summary>
-/// Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.
-/// Keep request types public: the validation source generator skips internal types.
-/// </summary>
+// why: the validation source generator skips internal request types
 public sealed record CreateItemRequest(
     [property: Required, StringLength(100, MinimumLength = 1)] string Name,
     [property: Range(1, 1000)] int Quantity);

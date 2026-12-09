@@ -8,7 +8,6 @@ export interface AppNotification {
   readonly message: string;
 }
 
-/** Global, signal-based user notifications (errors raised anywhere in the app end up here). */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private nextId = 1;

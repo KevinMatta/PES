@@ -2,10 +2,6 @@ using [[ Name ]].Worker.Abstractions;
 
 namespace [[ Name ]].Worker.Pipeline;
 
-/// <summary>
-/// Runs one delivery end to end: duplicate filter, handler dispatch, acknowledgement, retry and dead-lettering.
-/// The queue, store and handlers are abstractions, so the pipeline is unit-testable without a host or a broker.
-/// </summary>
 public sealed partial class MessagePipeline
 {
     private readonly IMessageBroker _queue;
@@ -64,10 +60,8 @@ public sealed partial class MessagePipeline
         return ProcessingResult.Completed;
     }
 
-    /// <summary>Shutdown interrupted the handler: hand the message back untouched so another delivery can finish it.</summary>
     private async Task<ProcessingResult> InterruptAsync(QueueMessage message)
     {
-        // The caller's token is already cancelled, so cleanup runs on its own short deadline.
         using var cleanup = new CancellationTokenSource(_options.ShutdownTimeout, _time);
         await _store.ReleaseAsync(message.Id, cleanup.Token);
         await _queue.AbandonAsync(message, countsAsAttempt: false, cleanup.Token);

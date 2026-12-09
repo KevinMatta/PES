@@ -133,6 +133,14 @@ pub enum CheckKind {
         #[serde(default)]
         exclude: Vec<String>,
     },
+    /// Every file matching `features` belongs to a flow in `flows/`, and FEATURES.md matches them.
+    FeatureMap { features: String },
+    /// No C# file matching `glob` (minus `exclude`) may contain comments other than `// why:`.
+    NoComments {
+        glob: String,
+        #[serde(default)]
+        exclude: Vec<String>,
+    },
     /// No file matching `glob` may exceed `max` lines.
     MaxLines {
         glob: String,

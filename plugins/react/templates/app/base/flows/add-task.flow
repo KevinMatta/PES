@@ -1,0 +1,7 @@
+user: Add a task and see it in the list
+code: src/features/tasks
+route: /tasks
+
+fill Title "Buy milk ${unique}"
+click "Add task"
+expect "Buy milk ${unique}"

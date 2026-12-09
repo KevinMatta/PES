@@ -570,3 +570,44 @@ kind = "forbid_pattern"
 glob = "src/**/*.ts"
 pattern = '''\bconsole\s*\.\s*(log|info|warn|error|debug|trace|dir|table)\b'''
 exclude = ["**/*.spec.ts"]
+
+# ---------------------------------------------------------------- effects, comments, feature map and edge cases
+[[check]]
+id = "angular.no-effects"
+standard = "PES-FE-011"
+phase = "fast"
+message = "Product code uses an Angular effect."
+fix = "Derive with computed or linkedSignal, act in event handlers, or move the effect into a service under src/app/core."
+kind = "forbid_pattern"
+glob = "src/app/{features,shared}/**/*.ts"
+pattern = '\b(effect|afterRenderEffect)\s*\('
+exclude = ["**/*.spec.ts"]
+
+[[check]]
+id = "angular.no-comments-rule"
+standard = "PES-DOC-007"
+phase = "fast"
+message = "The lint rule that bans comments is not enabled."
+fix = "In eslint.config.js keep the pes plugin from eslint-rules/pes.js with 'pes/no-comments': 'error' and noInlineConfig: true."
+kind = "file_contains"
+glob = "eslint.config.js"
+pattern = "(?s)noInlineConfig:\\s*true.*'pes/no-comments':\\s*'error'"
+
+[[check]]
+id = "angular.feature-map"
+standard = "PES-AI-007"
+phase = "fast"
+message = "A page has no flow, or FEATURES.md does not match flows/."
+fix = "Add a file under flows/ for the journey (user:, code:, route:, steps), then run `pes flow map`."
+kind = "feature_map"
+features = "src/app/features/**/*-page.component.ts"
+
+[[check]]
+id = "angular.branch-coverage"
+standard = "PES-TEST-011"
+phase = "fast"
+message = "Tests do not enforce a branch coverage floor."
+fix = 'In angular.json, under the test target options, set "coverage": true and "coverageThresholds": { "branches": 90 } (80 or more).'
+kind = "file_contains"
+glob = "angular.json"
+pattern = '(?s)"coverage":\s*true.*"coverageThresholds":\s*\{\s*"branches":\s*(8\d|9\d|100)\b'

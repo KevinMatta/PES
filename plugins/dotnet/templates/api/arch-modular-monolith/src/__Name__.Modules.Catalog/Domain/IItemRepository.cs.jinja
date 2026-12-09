@@ -1,6 +1,5 @@
 namespace [[ Name ]].Modules.Catalog.Domain;
 
-/// <summary>Persistence port owned by the Catalog module. Replace the in-memory adapter when a database is added.</summary>
 internal interface IItemRepository
 {
     Task<Item> AddAsync(string name, int quantity, CancellationToken cancellationToken);

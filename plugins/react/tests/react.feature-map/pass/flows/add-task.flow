@@ -1,0 +1,6 @@
+user: Add a task
+code: src/features/tasks
+route: /tasks
+
+click "Add task"
+expect "Tasks"

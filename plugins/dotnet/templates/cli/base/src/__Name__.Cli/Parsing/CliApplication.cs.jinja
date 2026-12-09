@@ -3,10 +3,6 @@ using [[ Name ]].Cli.Commands;
 
 namespace [[ Name ]].Cli.Parsing;
 
-/// <summary>
-/// Presentation layer: declares the command line with System.CommandLine and maps it to the command layer.
-/// It owns parsing, help and usage errors (exit code 2); commands own behaviour and every other exit code.
-/// </summary>
 public static class CliApplication
 {
     public static async Task<int> RunAsync(string[] args, CommandContext context)

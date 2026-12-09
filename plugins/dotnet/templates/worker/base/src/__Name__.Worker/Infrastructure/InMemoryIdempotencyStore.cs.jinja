@@ -3,7 +3,6 @@ using [[ Name ]].Worker.Abstractions;
 
 namespace [[ Name ]].Worker.Infrastructure;
 
-/// <summary>Process-local store: forgets everything on restart. Use a shared durable store when more than one instance runs.</summary>
 public sealed class InMemoryIdempotencyStore : IIdempotencyStore
 {
     private readonly ConcurrentDictionary<string, bool> _claimed = new(StringComparer.Ordinal);

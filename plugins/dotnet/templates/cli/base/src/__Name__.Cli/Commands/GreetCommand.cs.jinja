@@ -4,7 +4,6 @@ namespace [[ Name ]].Cli.Commands;
 
 public sealed record GreetRequest(string Name, bool Shout);
 
-/// <summary>Command layer: turns a validated request into output and an exit code. Independent of the argument parser.</summary>
 public static class GreetCommand
 {
     public static int Execute(GreetRequest request, CommandContext context)

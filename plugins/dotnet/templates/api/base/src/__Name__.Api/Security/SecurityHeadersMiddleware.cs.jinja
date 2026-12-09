@@ -1,6 +1,5 @@
 namespace [[ Name ]].Api.Security;
 
-/// <summary>Adds restrictive response headers to every response (SEC-007).</summary>
 internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
 {
     public Task InvokeAsync(HttpContext context)

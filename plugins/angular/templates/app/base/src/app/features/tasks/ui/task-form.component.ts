@@ -7,7 +7,6 @@ import { NewTask, TASK_PRIORITIES, TaskPriority } from '../data/task.model';
 export const TITLE_MIN_LENGTH = 3;
 export const TITLE_MAX_LENGTH = 80;
 
-/** Presentational typed form: validates input and emits a `NewTask`; it never calls the API. */
 @Component({
   selector: 'app-task-form',
   imports: [ReactiveFormsModule],

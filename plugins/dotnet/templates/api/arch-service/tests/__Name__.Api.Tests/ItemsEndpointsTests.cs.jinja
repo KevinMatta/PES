@@ -47,6 +47,20 @@ public sealed class ItemsEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     [Fact]
+    public async Task Listing_includes_created_items_and_an_unknown_id_is_not_found()
+    {
+        using var client = factory.CreateAuthenticatedClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var created = await client.PostAsJsonAsync("/api/items", new { Name = "  listed  ", Quantity = 1000 }, cancellationToken);
+
+        var all = await client.GetFromJsonAsync<List<Item>>("/api/items", cancellationToken);
+        using var missing = await client.GetAsync($"/api/items/{Guid.NewGuid()}", cancellationToken);
+
+        Assert.Contains(all!, item => item.Name == "listed" && item.Quantity == 1000);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
     public async Task Creating_an_item_emits_a_trace_span()
     {
         var started = new List<string>();

@@ -14,3 +14,7 @@
 - `pes ui open|snapshot|click|fill|expect|screenshot|errors|close`: agents use the running app over the Chrome DevTools Protocol (skill `ui-verification`).
 - React: no effects outside `src/core` (PES-FE-011), no comments (PES-DOC-007), `FEATURES.md` feature map (PES-AI-007).
 - Checks: `file_contains` accepts `any = true`; fixes eval assertions that failed correct solutions by requiring the pattern in every file.
+- `pes flow run|map`: user journeys in `flows/` replayed in a browser or over HTTP; `FEATURES.md` is generated from them.
+- React, Angular, .NET: tests fail below a branch coverage floor (PES-TEST-011) and templates test limits and failures; feature map is mandatory (PES-AI-007).
+- Comments banned in Angular and .NET too (PES-DOC-007); Angular effects banned outside `core` (PES-FE-011).
+- Frontend templates ship an in-memory backend (`npm run api`) so the app and its flows run without a server.

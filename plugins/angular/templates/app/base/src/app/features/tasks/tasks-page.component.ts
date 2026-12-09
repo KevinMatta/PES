@@ -5,7 +5,6 @@ import { TasksStore } from './state/tasks.store';
 import { TaskFormComponent } from './ui/task-form.component';
 import { TaskListComponent } from './ui/task-list.component';
 
-/** Container: wires the store to the presentational components. No HTTP, no business rules. */
 @Component({
   selector: 'app-tasks-page',
   imports: [TaskFormComponent, TaskListComponent],

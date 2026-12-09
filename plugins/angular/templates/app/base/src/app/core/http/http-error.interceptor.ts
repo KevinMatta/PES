@@ -11,7 +11,6 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
   404: 'The requested resource was not found.',
 };
 
-/** Maps an HTTP failure to a message that is safe to show to the user. */
 export function toUserMessage(error: HttpErrorResponse): string {
   const known = STATUS_MESSAGES[error.status];
   if (known !== undefined) {
@@ -23,10 +22,6 @@ export function toUserMessage(error: HttpErrorResponse): string {
   return 'The request could not be completed.';
 }
 
-/**
- * Global HTTP error handling: every failed request is reported once to the user and
- * re-thrown so callers can still react (for example to reset local state).
- */
 export const httpErrorInterceptor: HttpInterceptorFn = (request, next) => {
   const notifications = inject(NotificationService);
 

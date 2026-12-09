@@ -9,7 +9,7 @@ Tests are the executable form of the acceptance criteria. Effort is proportional
 
 ## Procedure
 1. **Find what exists.** `pes context "<task>"` for affected tests; read how neighbouring tests are structured, named and set up. Follow that style.
-2. **Pick behaviours, not methods.** List the behaviours and edge cases that matter (from the spec's acceptance criteria and test scenarios). Test through the public surface.
+2. **Pick behaviours, not methods.** List the behaviours that matter (from the spec's acceptance criteria and test scenarios), then for each one its unfavourable cases (`PES-TEST-011`): empty or blank input, the last accepted and first rejected value, bad outside data, not found, not authorised, duplicate, dependency failure, cancellation, and what the user keeps after a failure. Test through the public surface.
 3. **Choose the cheapest level that can catch the failure:**
    - unit: pure logic, branching rules, calculations;
    - integration: persistence, HTTP pipeline, serialization, wiring;

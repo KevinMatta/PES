@@ -6,7 +6,6 @@ using [[ Name ]].Modules.Orders.Infrastructure;
 
 namespace [[ Name ]].Modules.Orders;
 
-/// <summary>Public entry point of the Orders module: everything else in this assembly is internal.</summary>
 public static class OrdersModule
 {
     public static IServiceCollection AddOrdersModule(this IServiceCollection services)
@@ -14,7 +13,7 @@ public static class OrdersModule
         services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
         services.AddSingleton<OrderService>();
         services.AddSingleton<IOrdersApi>(provider => provider.GetRequiredService<OrderService>());
-        // Validation is generated per assembly, so each module registers it for its own request types.
+        // why: validation is generated per assembly, so each module registers its own
         services.AddValidation();
         return services;
     }

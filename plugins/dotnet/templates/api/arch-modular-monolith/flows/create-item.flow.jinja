@@ -1,0 +1,10 @@
+user: Create an item and read it back
+code: src/[[ Name ]].Modules.Catalog
+
+header Authorization: Bearer ${API_TOKEN}
+POST /api/items {"name": "Widget ${unique}", "quantity": 3}
+expect-status 201
+save id id
+GET /api/items/${id}
+expect-status 200
+expect "Widget ${unique}"

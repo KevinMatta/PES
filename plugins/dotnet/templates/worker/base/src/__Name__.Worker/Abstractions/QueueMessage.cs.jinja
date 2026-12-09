@@ -1,4 +1,3 @@
 namespace [[ Name ]].Worker.Abstractions;
 
-/// <summary>One unit of work. <see cref="Id"/> is the idempotency key: producers must reuse it when they re-send the same work.</summary>
 public sealed record QueueMessage(string Id, string Type, string Payload, int DeliveryCount = 1);

@@ -1,10 +1,5 @@
 namespace [[ Name ]].Worker.Abstractions;
 
-/// <summary>
-/// Handles one message type. Delivery is at-least-once, so a handler must be safe to run twice for the same message:
-/// the pipeline filters duplicates through <see cref="IIdempotencyStore"/>, and the handler's own effects should be upserts
-/// or otherwise repeatable. Honour the cancellation token: it fires on shutdown.
-/// </summary>
 public interface IMessageHandler
 {
     string MessageType { get; }

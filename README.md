@@ -31,6 +31,7 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 | `pes learn "<problem>"` | Turn a recurring correction into a rule proposal (root cause → strongest prevention). |
 | `pes eval list\|prepare\|score` | Reference tasks any agent can attempt; scored by deterministic checks. |
 | `pes ui open\|snapshot\|click\|fill\|expect\|screenshot\|errors\|close` | Use the running web app so an agent can verify its own UI change. |
+| `pes flow run\|map` | Replay the user journeys in `flows/` (browser or HTTP) and generate `FEATURES.md` from them. |
 | `pes gate` | Pre-integration gate: full validation grouped by stage (build/static, architecture, security, tests, contracts, governance) plus diff review. |
 | `pes arch graph\|c4` | Module dependency graph (Mermaid) with cycle detection; C4 container overview with API contracts. |
 | `pes prompt "<task>"` | Cache-friendly layered prompt (static, semi-static, dynamic, task) with a stable-prefix hash. |
@@ -43,7 +44,7 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 ## Layout
 
 ```
-crates/        pes-core, -assets, -standards, -plugin, -runner, -generate, -agents, -context, -migrate, -workspace, -cli
+crates/        pes-core, -assets, -standards, -plugin, -runner, -generate, -agents, -context, -migrate, -workspace, -ui, -cli
 standards/     the catalogue (Markdown + TOML front matter)
 plugins/       core + ecosystems (see `pes info plugins`): templates, checks, rule fixtures, instruction fragments
 profiles/      project profiles and composite stacks

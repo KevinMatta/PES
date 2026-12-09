@@ -10,3 +10,6 @@
 - Do not add EF Core or any database without versioned migrations (DB-001) and an ADR.
 - Other stacks: `dotnet-worker` (Generic Host, `src/<Name>.Worker`: Abstractions/Pipeline/Handlers/Infrastructure/Hosting; handlers must be idempotent; probe `--healthcheck`) and `dotnet-cli` (`src/<Name>.Cli`: Core/Commands/Parsing; exit codes in `ExitCodes.cs`; only `Program.cs` uses `Console`).
 - Clean architecture (enterprise-application): Api -> Infrastructure -> Application -> Domain; wire adapters only in `ApplicationFeatures.cs`. Service architecture (microservices): keep `contracts/openapi.json` in sync with the API, start spans from `ServiceTelemetry.Source`, keep the Dockerfile pinned, non-root and with HEALTHCHECK.
+- No comments in `src/` (XML documentation included) except `// why:` for external constraints.
+- APIs: find features in `FEATURES.md` (generated: `pes flow map`). Every journey is a file in `flows/`; run them with the API up: `dotnet run --launch-profile http`, then `pes flow run`.
+- Tests cover limits and failures, not only success; `dotnet test` fails below the branch coverage floor.

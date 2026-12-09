@@ -1,0 +1,5 @@
+user: List items
+code: src/App/Endpoints
+
+GET /api/items
+expect-status 200

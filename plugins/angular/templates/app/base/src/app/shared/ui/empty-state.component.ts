@@ -1,6 +1,5 @@
 import { Component, input } from '@angular/core';
 
-/** Presentational placeholder for lists without content. */
 @Component({
   selector: 'app-empty-state',
   template: ` <p class="empty-state">{{ message() }}</p> `,

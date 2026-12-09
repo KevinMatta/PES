@@ -7,7 +7,6 @@ export interface Task {
   readonly done: boolean;
 }
 
-/** Payload to create a task; the server assigns `id` and `done`. */
 export type NewTask = Pick<Task, 'title' | 'priority'>;
 
 export const TASK_PRIORITIES: readonly TaskPriority[] = ['low', 'medium', 'high'];

@@ -4,7 +4,14 @@
 
 mod cdp;
 mod page;
+mod run;
 mod session;
 
 pub use page::Page;
+pub use run::{run_flow, Failure};
 pub use session::{start, stop};
+
+/// Whether a browser is already running for this directory.
+pub fn is_running() -> anyhow::Result<bool> {
+    Ok(session::live_port()?.is_some())
+}

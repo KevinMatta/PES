@@ -65,6 +65,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": { "proxyConfig": "proxy.conf.json" },
           "configurations": {
             "production": {
               "buildTarget": "[[ name_kebab ]]:build:production"
@@ -76,7 +77,14 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "coverage": true,
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": ["**/*.spec.ts"],
+            "coverageReporters": ["text-summary", "text"],
+            "coverageThresholds": { "branches": 90, "functions": 90, "lines": 90, "statements": 90 }
+          }
         }
       }
     }

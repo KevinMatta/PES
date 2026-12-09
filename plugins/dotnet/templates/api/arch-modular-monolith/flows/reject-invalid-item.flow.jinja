@@ -1,0 +1,13 @@
+user: Be told why an item cannot be created or found
+code: src/[[ Name ]].Modules.Catalog
+
+header Authorization: Bearer ${API_TOKEN}
+POST /api/items {"name": "", "quantity": 1}
+expect-status 400
+POST /api/items {"name": "Widget", "quantity": 0}
+expect-status 400
+POST /api/items {"name": "Widget", "quantity": 1001}
+expect-status 400
+expect "Quantity"
+GET /api/items/00000000-0000-0000-0000-000000000000
+expect-status 404

@@ -4,8 +4,8 @@ name = "No effects in product code"
 category = "frontend"
 level = "mandatory"
 layer = "static"
-summary = "Keep useEffect and its relatives in src/core hooks; product code never calls them."
-applies_to = ["react"]
+summary = "Keep effects (useEffect, Angular effect) in core; product code never calls them."
+applies_to = ["react", "angular"]
 version = "1.0.0"
 tools = ["ESLint", "pes validate"]
 exceptions = "none"
@@ -25,4 +25,4 @@ useEffect(() => setTotal(tasks.length), [tasks]);
 ```
 
 ## Enforcement
-React: ESLint `pes/no-effects` and the check `react.no-effects`.
+React: ESLint `pes/no-effects` and `react.no-effects`. Angular: ESLint `pes/no-effects` and `angular.no-effects` (use `computed`, `linkedSignal` or an event handler).

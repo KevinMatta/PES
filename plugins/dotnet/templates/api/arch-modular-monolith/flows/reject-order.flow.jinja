@@ -1,0 +1,10 @@
+user: Be told why an order cannot be placed
+code: src/[[ Name ]].Modules.Orders
+
+header Authorization: Bearer ${API_TOKEN}
+POST /api/orders {"itemId": "00000000-0000-0000-0000-000000000000", "quantity": 1}
+expect-status 422
+POST /api/orders {"itemId": "00000000-0000-0000-0000-000000000000", "quantity": 101}
+expect-status 400
+POST /api/orders {"quantity": 1}
+expect-status 400

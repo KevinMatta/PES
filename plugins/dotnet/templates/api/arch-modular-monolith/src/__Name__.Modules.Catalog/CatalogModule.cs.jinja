@@ -6,7 +6,6 @@ using [[ Name ]].Modules.Catalog.Infrastructure;
 
 namespace [[ Name ]].Modules.Catalog;
 
-/// <summary>Public entry point of the Catalog module: everything else in this assembly is internal.</summary>
 public static class CatalogModule
 {
     public static IServiceCollection AddCatalogModule(this IServiceCollection services)
@@ -14,7 +13,7 @@ public static class CatalogModule
         services.AddSingleton<IItemRepository, InMemoryItemRepository>();
         services.AddSingleton<CatalogService>();
         services.AddSingleton<ICatalogApi>(provider => provider.GetRequiredService<CatalogService>());
-        // Validation is generated per assembly, so each module registers it for its own request types.
+        // why: validation is generated per assembly, so each module registers its own
         services.AddValidation();
         return services;
     }

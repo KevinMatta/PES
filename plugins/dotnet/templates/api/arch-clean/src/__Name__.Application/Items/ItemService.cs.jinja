@@ -2,7 +2,6 @@ using [[ Name ]].Domain.Items;
 
 namespace [[ Name ]].Application.Items;
 
-/// <summary>Use cases of the Items feature. Orchestrates domain objects and ports; knows nothing about HTTP or storage.</summary>
 public sealed class ItemService(IItemRepository items)
 {
     public async Task<Item> CreateAsync(string name, int quantity, CancellationToken cancellationToken)

@@ -1,6 +1,5 @@
 namespace [[ Name ]].Worker.Hosting;
 
-/// <summary>Healthy while the consumer loops run without failures; degraded while the queue is failing; unhealthy when no loop runs.</summary>
 public sealed class QueueConsumerHealthCheck(WorkerHealth health) : IHealthCheck
 {
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)

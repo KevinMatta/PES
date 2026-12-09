@@ -6,6 +6,7 @@ mod docs;
 mod doctor;
 mod eval;
 pub mod fixtures;
+mod flow;
 mod gate;
 mod info;
 mod insight;
@@ -49,5 +50,6 @@ pub fn dispatch(cli: Cli) -> Result<i32> {
         Command::Spec(a) => docs::spec(&app, a),
         Command::Adr(a) => docs::adr(&app, a),
         Command::Ui(a) => ui::run_ui(a),
+        Command::Flow(a) => flow::run(a),
     }
 }

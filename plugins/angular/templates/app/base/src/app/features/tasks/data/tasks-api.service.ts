@@ -5,7 +5,6 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url.token';
 import { NewTask, Task } from './task.model';
 
-/** Typed access to the tasks endpoints. The only place in the feature that knows URLs. */
 @Injectable({ providedIn: 'root' })
 export class TasksApiService {
   private readonly http = inject(HttpClient);

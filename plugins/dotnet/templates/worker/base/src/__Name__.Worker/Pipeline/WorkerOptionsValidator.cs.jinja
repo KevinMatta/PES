@@ -1,6 +1,5 @@
 namespace [[ Name ]].Worker.Pipeline;
 
-/// <summary>Fails host startup on unusable settings instead of misbehaving at runtime.</summary>
 internal sealed class WorkerOptionsValidator : IValidateOptions<WorkerOptions>
 {
     public ValidateOptionsResult Validate(string? name, WorkerOptions options)

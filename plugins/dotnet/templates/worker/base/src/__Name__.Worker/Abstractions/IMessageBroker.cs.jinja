@@ -1,20 +1,12 @@
 namespace [[ Name ]].Worker.Abstractions;
 
-/// <summary>Consumer side of the queue (at-least-once delivery). Swap the in-memory adapter for a broker adapter in Infrastructure.</summary>
 public interface IMessageBroker
 {
-    /// <summary>Waits for the next message. Throws <see cref="OperationCanceledException"/> when cancelled.</summary>
     ValueTask<QueueMessage> ReceiveAsync(CancellationToken cancellationToken);
 
-    /// <summary>Acknowledges a message that was handled (or recognised as a duplicate).</summary>
     ValueTask CompleteAsync(QueueMessage message, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Returns a message for redelivery. The redelivery's <see cref="QueueMessage.DeliveryCount"/> grows by one when
-    /// <paramref name="countsAsAttempt"/> is true; an interrupted delivery (shutdown) does not count as a failed attempt.
-    /// </summary>
     ValueTask AbandonAsync(QueueMessage message, bool countsAsAttempt, CancellationToken cancellationToken);
 
-    /// <summary>Parks a message that can never succeed (no handler, attempts exhausted) for inspection.</summary>
     ValueTask DeadLetterAsync(QueueMessage message, string reason, CancellationToken cancellationToken);
 }

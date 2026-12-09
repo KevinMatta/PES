@@ -1,0 +1,76 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace [[ Name ]].Api.Tests;
+
+public sealed class HealthProbeTests
+{
+    private const string Ports = "ASPNETCORE_HTTP_PORTS";
+    private static readonly string[] ProbeArguments = ["--healthcheck"];
+
+    [Theory]
+    [InlineData("200 OK", 0)]
+    [InlineData("503 Service Unavailable", 1)]
+    public async Task The_container_probe_follows_the_health_status(string status, int expected)
+    {
+        using var listener = TcpListener.Create(0);
+        listener.Start();
+        var answer = AnswerOnceAsync(listener, status, TestContext.Current.CancellationToken);
+
+        var exitCode = await ProbeAsync(((IPEndPoint)listener.LocalEndpoint).Port, TestContext.Current.CancellationToken);
+
+        await answer;
+        Assert.Equal(expected, exitCode);
+    }
+
+    [Theory]
+    [InlineData(null, 8080)]
+    [InlineData("", 8080)]
+    [InlineData("  ", 8080)]
+    [InlineData("5001", 5001)]
+    [InlineData("5001;5002", 5001)]
+    [InlineData("5001,5002", 5001)]
+    public void The_probe_targets_the_first_configured_port(string? ports, int expected)
+    {
+        Assert.Equal(expected, HealthProbe.Target(ports).Port);
+    }
+
+    [Fact]
+    public async Task The_container_probe_fails_when_nothing_answers()
+    {
+        using var listener = TcpListener.Create(0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        Assert.Equal(1, await ProbeAsync(port, TestContext.Current.CancellationToken));
+    }
+
+    private static async Task<int> ProbeAsync(int port, CancellationToken cancellationToken)
+    {
+        var previous = Environment.GetEnvironmentVariable(Ports);
+        Environment.SetEnvironmentVariable(Ports, port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        try
+        {
+            var entryPoint = typeof(Program).Assembly.EntryPoint;
+            Assert.NotNull(entryPoint);
+            var run = Task.Run(() => entryPoint.Invoke(null, [ProbeArguments]), cancellationToken);
+            return Assert.IsType<int>(await run.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Ports, previous);
+        }
+    }
+
+    private static async Task AnswerOnceAsync(TcpListener listener, string status, CancellationToken cancellationToken)
+    {
+        using var client = await listener.AcceptTcpClientAsync(cancellationToken);
+        await using var stream = client.GetStream();
+        var buffer = new byte[4096];
+        _ = await stream.ReadAsync(buffer, cancellationToken);
+        var response = $"HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(response), cancellationToken);
+    }
+}

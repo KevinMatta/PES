@@ -72,8 +72,22 @@ impl Page {
         Ok(self.helper("snapshot()")?.as_str().unwrap_or_default().to_string())
     }
 
+    /// Poll a helper until `ready` accepts its answer: apps render after the page has loaded.
+    fn wait_for(&mut self, call: &str, ready: fn(&Value) -> bool) -> Result<Value> {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            let value = self.helper(call);
+            let accepted = value.as_ref().is_ok_and(ready);
+            if accepted || Instant::now() > deadline {
+                return value;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     pub fn click(&mut self, target: &str) -> Result<()> {
-        let point = self.helper(&format!("locate({})", Value::from(target)))?;
+        let call = format!("locate({})", Value::from(target));
+        let point = self.wait_for(&call, |p| !p.is_null() && p["disabled"] != true)?;
         if point.is_null() {
             bail!("nothing visible matches `{target}`; run `pes ui snapshot`");
         }
@@ -89,10 +103,18 @@ impl Page {
 
     /// Replace the content of a field, optionally pressing Enter afterwards.
     pub fn fill(&mut self, target: &str, text: &str, enter: bool) -> Result<()> {
-        if self.helper(&format!("focus({})", Value::from(target)))? != true {
+        if self.wait_for(&format!("focus({})", Value::from(target)), |found| *found == true)? != true {
             bail!("no field matches `{target}`; run `pes ui snapshot`");
         }
-        self.client.call("Input.insertText", json!({ "text": text }))?;
+        if text.is_empty() {
+            // Inserting nothing leaves the selected text in place; delete it instead.
+            for kind in ["keyDown", "keyUp"] {
+                let params = json!({ "type": kind, "key": "Delete", "code": "Delete", "windowsVirtualKeyCode": 46 });
+                self.client.call("Input.dispatchKeyEvent", params)?;
+            }
+        } else {
+            self.client.call("Input.insertText", json!({ "text": text }))?;
+        }
         if enter {
             for kind in ["keyDown", "keyUp"] {
                 let params = json!({ "type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r" });
@@ -106,6 +128,20 @@ impl Page {
     pub fn expect(&mut self, text: &str) -> Result<()> {
         let condition = format!("document.body.innerText.includes({})", Value::from(text));
         self.wait_until(&condition, &format!("the text `{text}`"))
+    }
+
+    /// Succeeds once the visible text of the page no longer contains `text`.
+    pub fn absent(&mut self, text: &str) -> Result<()> {
+        let condition = format!("!document.body.innerText.includes({})", Value::from(text));
+        self.wait_until(&condition, &format!("the text `{text}` to disappear"))
+    }
+
+    /// Succeeds once the checkbox or radio called `target` is checked.
+    pub fn checked(&mut self, target: &str) -> Result<()> {
+        if self.wait_for(&format!("checked({})", Value::from(target)), |checked| *checked == true)? != true {
+            bail!("`{target}` is not checked");
+        }
+        Ok(())
     }
 
     pub fn screenshot(&mut self, path: &Path) -> Result<()> {

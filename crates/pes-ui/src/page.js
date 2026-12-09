@@ -62,6 +62,7 @@
       const box = el.getBoundingClientRect();
       return { x: box.x + box.width / 2, y: box.y + box.height / 2, disabled: !!el.disabled };
     },
+    checked: (target) => find(target)?.checked === true,
     focus: (target) => {
       const el = find(target);
       if (!el) return false;

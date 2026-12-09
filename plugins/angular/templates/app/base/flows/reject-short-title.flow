@@ -1,0 +1,10 @@
+user: Be told why a blank or too short title is not accepted
+code: src/app/features/tasks
+route: /tasks
+
+fill Title "   "
+click "Add task"
+expect "Enter a title."
+fill Title "ab"
+click "Add task"
+expect "The title needs at least 3 characters."

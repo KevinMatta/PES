@@ -576,3 +576,33 @@ kind = "forbid_pattern"
 glob = "src/**/*.cs"
 pattern = 'EnsureCreated(Async)?\s*\('
 exclude = ["**/obj/**", "**/bin/**"]
+
+# ---------------------------------------------------------------- comments, feature map and edge cases
+[[check]]
+id = "dotnet.no-comments"
+standard = "PES-DOC-007"
+phase = "fast"
+message = "Product code has a comment."
+fix = "Delete it and say it with a name, a type or a test. Only `// why: <external constraint>` is allowed."
+kind = "no_comments"
+glob = "src/**/*.cs"
+exclude = ["**/obj/**", "**/bin/**", "**/Migrations/**"]
+
+[[check]]
+id = "dotnet.feature-map"
+standard = "PES-AI-007"
+phase = "fast"
+message = "An endpoint file has no flow, or FEATURES.md does not match flows/."
+fix = "Add a file under flows/ for the journey (user:, code:, then requests and expect-status), then run `pes flow map`."
+kind = "feature_map"
+features = "src/**/{*Endpoints,*Feature}.cs"
+
+[[check]]
+id = "dotnet.branch-coverage"
+standard = "PES-TEST-011"
+phase = "fast"
+message = "A test project does not enforce a branch coverage floor."
+fix = "Reference coverlet.MTP and add to TestingPlatformCommandLineArguments: --coverlet --coverlet-threshold 90 --coverlet-threshold-type branch (80 or more)."
+kind = "file_contains"
+glob = "tests/**/*.csproj"
+pattern = '--coverlet\s.*--coverlet-threshold (8\d|9\d|100) .*--coverlet-threshold-type branch'

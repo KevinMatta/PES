@@ -15,6 +15,8 @@ fn is_fixture_testable(kind: &CheckKind) -> bool {
             | CheckKind::FileContains { .. }
             | CheckKind::ForbidPattern { .. }
             | CheckKind::MaxLines { .. }
+            | CheckKind::FeatureMap { .. }
+            | CheckKind::NoComments { .. }
             | CheckKind::NoSecrets
     )
 }

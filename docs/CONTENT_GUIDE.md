@@ -123,6 +123,8 @@ Kinds (paths/globs are relative to the part directory; globs use forward slashes
 - `file_contains`    `glob`, `pattern` (Rust regex; use `(?m)`/`(?s)` flags) — at least one file matches the glob and **every** match contains the pattern. Set `any = true` when one matching file is enough (eval assertions such as "some test covers X").
 - `forbid_pattern`   `glob`, `pattern`, `exclude = [globs]` — no matching line anywhere (reported with `file:line`).
 - `max_lines`        `glob`, `max`, `exclude`.
+- `feature_map`      `features` (glob of page or endpoint files) — each belongs to a flow in `flows/` and `FEATURES.md` matches `pes flow map`.
+- `no_comments`      `glob`, `exclude` — C# only, parsed; allows `// why: <external constraint>`.
 - `command`          `run = ["dotnet","build","-warnaserror"]` (first element is the program; **must equal `tool`**), `tool = "dotnet"`, optional `cwd`, `timeout_secs`. Non-zero exit = failure. Skipped when the tool is missing. Use `phase = "full"`.
 - Core-only (do not use in ecosystem plugins): `no_secrets`, `instructions_sync`, `lock_valid`, `docs_baseline`.
 

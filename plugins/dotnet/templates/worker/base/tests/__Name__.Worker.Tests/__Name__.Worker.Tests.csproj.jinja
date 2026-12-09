@@ -4,10 +4,12 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --coverlet --coverlet-output-format cobertura --coverlet-exclude-by-file **/Program.cs --coverlet-exclude-by-attribute GeneratedCodeAttribute --coverlet-threshold 90 --coverlet-threshold-type branch</TestingPlatformCommandLineArguments>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="TngTech.ArchUnitNET" />
   </ItemGroup>
 

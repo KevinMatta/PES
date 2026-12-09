@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 [%- if architecture == "service" %]
 
-// Container health probe: `dotnet <app>.dll --healthcheck` is what the Dockerfile HEALTHCHECK runs (the runtime image has no curl).
+// why: the runtime image has no curl, so the Dockerfile HEALTHCHECK runs the app itself
 if (args.Contains("--healthcheck", StringComparer.Ordinal))
 {
     return await HealthProbe.RunAsync();
@@ -12,28 +12,21 @@ if (args.Contains("--healthcheck", StringComparer.Ordinal))
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Errors: RFC 9457 problem details for exceptions, status codes and validation failures (API-002).
 builder.Services.AddProblemDetails();
-// Input validation at the trust boundary: DataAnnotations on request types are enforced for endpoint parameters (SEC-002).
 builder.Services.AddValidation();
-// OpenAPI document generated from the endpoints (API-005).
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
-// Authentication is JWT bearer. Configure the issuer under "Authentication:Schemes:Bearer" (Authority or SigningKeys).
-// Without it every token is rejected, so the API denies by default (SEC-005).
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-// CORS: only origins listed in configuration; the default is none (SEC-007).
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete)
     .WithHeaders("Authorization", "Content-Type")));
 
-// Rate limiting per client address (SEC-008).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -66,7 +59,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// The only anonymous endpoints: OpenAPI document and health (SEC-005, OBS-002).
 app.MapOpenApi().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
 
@@ -77,5 +69,5 @@ await app.RunAsync();
 return 0;
 [%- endif %]
 
-/// <summary>Entry point marker so integration tests can create the host.</summary>
+// why: integration tests create the host from this type
 public partial class Program;

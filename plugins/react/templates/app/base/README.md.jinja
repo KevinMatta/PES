@@ -14,7 +14,9 @@ npm install     # first time (creates package-lock.json); use `npm ci` in CI
 ## Run
 
 ```bash
-npm run dev     # dev server on http://localhost:5173
+npm run dev     # dev server on http://localhost:5173 (proxies /api to the mock backend)
+npm run api     # in-memory stand-in for the backend; change server.proxy in vite.config.ts to use a real one
+pes flow run    # replay the user journeys in flows/ against the running app
 npm run build   # type-check, production build into dist/, then enforce the bundle budget
 npm run preview # serve the production build
 ```

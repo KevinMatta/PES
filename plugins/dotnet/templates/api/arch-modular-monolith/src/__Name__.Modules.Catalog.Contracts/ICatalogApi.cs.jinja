@@ -1,6 +1,5 @@
 namespace [[ Name ]].Modules.Catalog.Contracts;
 
-/// <summary>The only way other modules may talk to the Catalog module.</summary>
 public interface ICatalogApi
 {
     Task<CatalogItem?> FindItemAsync(Guid id, CancellationToken cancellationToken);

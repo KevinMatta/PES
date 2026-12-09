@@ -9,6 +9,7 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const importX = require('eslint-plugin-import-x');
 const vitest = require('@vitest/eslint-plugin');
+const pes = require('./eslint-rules/pes.js');
 
 const HTTP_IN_COMPONENTS = {
   name: '@angular/common/http',
@@ -49,7 +50,15 @@ const boundaryZones = [
 ];
 
 module.exports = defineConfig([
-  globalIgnores(['dist/', '.angular/', 'coverage/', 'node_modules/', 'eslint.config.js']),
+  globalIgnores([
+    'dist/',
+    '.angular/',
+    'coverage/',
+    'node_modules/',
+    'eslint.config.js',
+    'eslint-rules/',
+    'scripts/',
+  ]),
   {
     files: ['**/*.ts'],
     extends: [
@@ -143,6 +152,20 @@ module.exports = defineConfig([
       'import-x/no-self-import': 'error',
       'import-x/no-duplicates': 'error',
     },
+  },
+
+  // No comments in product code (DOC-007) and no effects outside core (FE-011).
+  {
+    files: ['src/**/*.ts'],
+    plugins: { pes },
+    linterOptions: { noInlineConfig: true },
+    rules: { 'pes/no-comments': 'error' },
+  },
+  {
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/app/core/**', '**/*.spec.ts'],
+    plugins: { pes },
+    rules: { 'pes/no-effects': 'error' },
   },
 
   // Components never use HttpClient (ARCH-002).

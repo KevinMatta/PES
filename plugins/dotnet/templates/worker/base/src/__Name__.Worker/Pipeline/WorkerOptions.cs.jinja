@@ -1,31 +1,22 @@
 namespace [[ Name ]].Worker.Pipeline;
 
-/// <summary>Settings bound from the "Worker" configuration section and validated at startup.</summary>
 public sealed class WorkerOptions
 {
     public const string SectionName = "Worker";
 
-    /// <summary>Messages processed in parallel.</summary>
     public int MaxConcurrency { get; set; } = 2;
 
-    /// <summary>Deliveries before a failing message is dead-lettered.</summary>
     public int MaxAttempts { get; set; } = 5;
 
-    /// <summary>Wait before a failed message is returned to the queue.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Wait after the queue itself failed (not the handler) before polling again.</summary>
     public TimeSpan ErrorBackoff { get; set; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Time the host waits for in-flight messages on shutdown before it gives up.</summary>
     public TimeSpan ShutdownTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>File the health publisher writes (empty = temp directory). Probed by `--healthcheck`.</summary>
     public string HealthFile { get; set; } = string.Empty;
 
-    /// <summary>How often health is published to the file.</summary>
     public TimeSpan HealthPeriod { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Development helper: publish a sample message at this interval (zero disables it).</summary>
     public TimeSpan DemoProducerInterval { get; set; } = TimeSpan.Zero;
 }

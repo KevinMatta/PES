@@ -4,10 +4,8 @@ using [[ Name ]].Modules.Orders.Domain;
 
 namespace [[ Name ]].Modules.Orders.Application;
 
-/// <summary>Places orders. Talks to the Catalog module only through its public contract.</summary>
 internal sealed class OrderService(IOrderRepository orders, ICatalogApi catalog) : IOrdersApi
 {
-    /// <summary>Returns null when the item does not exist in the catalog.</summary>
     public async Task<Order?> PlaceAsync(Guid itemId, int quantity, CancellationToken cancellationToken)
     {
         var item = await catalog.FindItemAsync(itemId, cancellationToken);

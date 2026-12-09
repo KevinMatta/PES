@@ -4,7 +4,6 @@ using [[ Name ]].Api.Telemetry;
 
 namespace [[ Name ]].Api.Endpoints;
 
-/// <summary>Request body. DataAnnotations are validated before the handler runs; failures become a 400 problem response.</summary>
 public sealed record CreateItemRequest(
     [property: Required, StringLength(100, MinimumLength = 1)] string Name,
     [property: Range(1, 1000)] int Quantity);
@@ -31,7 +30,6 @@ internal static class ItemsEndpoints
 
     private static async Task<IResult> CreateAsync(CreateItemRequest request, IItemStore store, CancellationToken cancellationToken)
     {
-        // Business span: appears in traces next to the ASP.NET Core request span.
         using var activity = ServiceTelemetry.Source.StartActivity("items.create");
         var item = await store.AddAsync(request.Name.Trim(), request.Quantity, cancellationToken);
         activity?.SetTag("item.id", item.Id);

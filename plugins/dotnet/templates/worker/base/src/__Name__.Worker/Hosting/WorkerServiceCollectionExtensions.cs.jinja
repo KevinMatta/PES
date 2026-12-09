@@ -5,7 +5,6 @@ using [[ Name ]].Worker.Pipeline;
 
 namespace [[ Name ]].Worker.Hosting;
 
-/// <summary>Composition root: the only place that binds abstractions to adapters (ARCH-005).</summary>
 public static class WorkerServiceCollectionExtensions
 {
     public static IServiceCollection AddWorker(this IServiceCollection services, IConfiguration configuration)
@@ -15,7 +14,6 @@ public static class WorkerServiceCollectionExtensions
         services.AddOptions<HostOptions>().Configure<IOptions<WorkerOptions>>((host, worker) => host.ShutdownTimeout = worker.Value.ShutdownTimeout);
         services.TryAddSingleton(TimeProvider.System);
 
-        // Adapters: swap these registrations for broker, database and API clients.
         services.AddSingleton<InMemoryMessageBroker>();
         services.AddSingleton<IMessageBroker>(provider => provider.GetRequiredService<InMemoryMessageBroker>());
         services.AddSingleton<IMessagePublisher>(provider => provider.GetRequiredService<InMemoryMessageBroker>());
@@ -23,7 +21,6 @@ public static class WorkerServiceCollectionExtensions
         services.AddSingleton<InMemoryItemLedger>();
         services.AddSingleton<IItemLedger>(provider => provider.GetRequiredService<InMemoryItemLedger>());
 
-        // Handlers: register one IMessageHandler per message type.
         services.AddSingleton<IMessageHandler, ProcessItemHandler>();
         services.AddSingleton<MessagePipeline>();
 

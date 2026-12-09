@@ -1,0 +1,10 @@
+user: Mark a task as done and find it still done after reloading
+code: src/features/tasks
+route: /tasks
+
+fill Title "Pay rent ${unique}"
+click "Add task"
+click "Pay rent ${unique}"
+checked "Pay rent ${unique}"
+open /tasks
+checked "Pay rent ${unique}"

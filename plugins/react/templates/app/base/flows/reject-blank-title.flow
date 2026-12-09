@@ -1,0 +1,7 @@
+user: Be told that a blank title is not accepted
+code: src/features/tasks
+route: /tasks
+
+fill Title "   "
+click "Add task"
+expect "Title is required."

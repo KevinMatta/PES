@@ -75,3 +75,15 @@ Api  ->  Infrastructure  ->  Application  ->  Domain
 - Errors are RFC 9457 problem details; the API contract is published at `/openapi/v1.json`.
 - Performance budgets: none defined yet. When an SLA exists, document it here and add a test or load check for it.
 - Decisions are recorded as ADRs in `docs/adr/`.
+
+## User journeys
+
+`FEATURES.md` lists what a caller can do; each row is a file in `flows/`. To replay them against the running API:
+
+```bash
+export API_TOKEN=$(dotnet user-jwts create --project src/[[ Name ]].Api --audience [[ name_kebab ]]-api --output token)
+dotnet run --project src/[[ Name ]].Api --launch-profile http
+pes flow run
+```
+
+Create the token before starting the API: it adds the development issuer to the settings. After changing a flow, run `pes flow map`.

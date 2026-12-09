@@ -1,6 +1,5 @@
 namespace [[ Name ]].Api.Domain;
 
-/// <summary>Persistence port of the service. Replace the in-memory adapter when a database is added.</summary>
 public interface IItemStore
 {
     Task<Item> AddAsync(string name, int quantity, CancellationToken cancellationToken);
