@@ -39,6 +39,15 @@ impl Page {
         self.wait_until("document.readyState === 'complete'", "the page to load")
     }
 
+    /// Forget what the previous run left behind: the loaded document, cookies and storage.
+    /// Leaving for a blank page matters because a change of `#fragment` does not reload.
+    pub fn reset(&mut self, origin: &str) -> Result<()> {
+        self.open("about:blank")?;
+        self.client.call("Network.clearBrowserCookies", json!({}))?;
+        self.client.call("Storage.clearDataForOrigin", json!({ "origin": origin, "storageTypes": "all" }))?;
+        Ok(())
+    }
+
     fn evaluate(&mut self, expression: &str) -> Result<Value> {
         let params = json!({ "expression": expression, "returnByValue": true, "awaitPromise": true });
         let result = self.client.call("Runtime.evaluate", params)?;

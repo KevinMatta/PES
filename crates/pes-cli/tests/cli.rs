@@ -119,7 +119,7 @@ fn exception_turns_failure_into_exempt() {
         "[[exception]]\nstandard = \"PES-MINI-001\"\npaths = [\"src/**\"]\nreason = \"legacy notes\"\ndate = \"2026-01-01\"\n",
     )
     .unwrap();
-    let v = pes(home.path(), &["validate", "--path", s(&dir)]);
+    let v = pes(home.path(), &["validate", "--path", s(&dir), "--all"]);
     assert_eq!(v.code(), 0, "{}", v.stdout());
     assert!(v.stdout().contains("EXEMPT PES-MINI-001"));
 }
@@ -335,9 +335,21 @@ fn adopt_puts_an_existing_repo_under_pes_without_touching_code() {
     assert!(exceptions.contains("PES-MINI-001"), "{exceptions}");
 
     // Existing debt is exempt; the project is green and tracked.
-    let v = pes(home.path(), &["validate", "--path", s(&repo)]);
+    let v = pes(home.path(), &["validate", "--path", s(&repo), "--all"]);
     assert_eq!(v.code(), 0, "{}", v.stdout());
     assert!(v.stdout().contains("EXEMPT PES-MINI-001"));
+
+    // The baseline covers only what failed then: the same mistake in another file still fails.
+    std::fs::write(
+        repo.join("app/src/new.txt"),
+        "FIXME new debt
+",
+    )
+    .unwrap();
+    let v = pes(home.path(), &["validate", "--path", s(&repo)]);
+    assert_eq!(v.code(), 1, "{}", v.stdout());
+    assert!(v.stdout().contains("app/src/new.txt:1"), "{}", v.stdout());
+    std::fs::remove_file(repo.join("app/src/new.txt")).unwrap();
 
     // sync refuses to overwrite a hand-written AGENTS.md unless forced.
     assert_eq!(pes(home.path(), &["sync", "--path", s(&repo)]).code(), 1);

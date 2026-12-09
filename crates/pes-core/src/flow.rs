@@ -90,8 +90,8 @@ fn parse_step(line: &str) -> Result<Step, String> {
     let (command, rest) = line.split_once(char::is_whitespace).map_or((line, ""), |(c, r)| (c, r.trim()));
     if METHODS.contains(&command) {
         let (path, body) = rest.split_once(char::is_whitespace).map_or((rest, None), |(p, b)| (p, Some(b.trim().to_string())));
-        if !path.starts_with('/') {
-            return Err(format!("`{command}` needs a path that starts with `/`"));
+        if !["/", "http://", "https://"].iter().any(|start| path.starts_with(start)) {
+            return Err(format!("`{command}` needs a path that starts with `/` or a full http(s) URL"));
         }
         return Ok(Step::Request { method: command.to_string(), path: path.to_string(), body });
     }
@@ -177,7 +177,9 @@ fn entry_point(flow: &Flow) -> String {
         return format!("`{}`", cell(route));
     }
     let mut seen: Vec<String> = Vec::new();
-    for (_, _, step) in &flow.steps {
+    // Requests made before the last `header` only prepare the caller (asking for a token).
+    let setup = flow.steps.iter().rposition(|(_, _, step)| matches!(step, Step::Header { .. })).map_or(0, |last| last + 1);
+    for (_, _, step) in &flow.steps[setup..] {
         let text = match step {
             Step::Request { method, path, .. } => format!("`{method} {}`", cell(path)),
             Step::Open(path) => format!("`{}`", cell(path)),
@@ -286,5 +288,18 @@ mod tests {
     #[test]
     fn a_project_without_a_flows_folder_has_no_flows() {
         assert!(load(Path::new("does-not-exist")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_token_request_is_not_listed_as_an_entry_point() {
+        let text = "user: u
+code: c
+POST /dev/token
+save t access_token
+header Authorization: Bearer ${t}
+GET /items
+expect-status 200";
+        let map = render_map(&[Flow::parse("f", text).unwrap()]);
+        assert!(map.contains("`GET /items`") && !map.contains("/dev/token"), "{map}");
     }
 }

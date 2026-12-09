@@ -1,0 +1,48 @@
+using System.Security.Cryptography;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace [[ Name ]].Api.Security;
+
+internal sealed record IssuedToken(
+    [property: JsonPropertyName("access_token")] string AccessToken,
+    [property: JsonPropertyName("token_type")] string TokenType,
+    [property: JsonPropertyName("expires_in")] int ExpiresInSeconds);
+
+// why: local runs and flows need a caller without a real identity provider; Program registers this only in Development
+internal sealed class DevelopmentTokens
+{
+    private const string Issuer = "[[ name_kebab ]]-development";
+    private const string Audience = "[[ name_kebab ]]-api";
+    private static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
+
+    private readonly SymmetricSecurityKey _key = new(RandomNumberGenerator.GetBytes(32));
+
+    public static void Register(IServiceCollection services)
+    {
+        var tokens = new DevelopmentTokens();
+        services.AddSingleton(tokens);
+        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, tokens.Trust);
+    }
+
+    public IssuedToken Issue()
+    {
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = Issuer,
+            Audience = Audience,
+            Expires = DateTime.UtcNow.Add(Lifetime),
+            SigningCredentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256),
+        };
+        return new IssuedToken(new JsonWebTokenHandler().CreateToken(descriptor), "Bearer", (int)Lifetime.TotalSeconds);
+    }
+
+    private void Trust(JwtBearerOptions options)
+    {
+        var parameters = options.TokenValidationParameters;
+        parameters.ValidIssuers = [.. parameters.ValidIssuers ?? [], Issuer];
+        parameters.IssuerSigningKeys = [.. parameters.IssuerSigningKeys ?? [], _key];
+    }
+}

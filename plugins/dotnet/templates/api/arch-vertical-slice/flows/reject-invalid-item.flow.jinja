@@ -1,7 +1,10 @@
 user: Be told why an item cannot be created or found
 code: src/[[ Name ]].Api/Features/Items
 
-header Authorization: Bearer ${API_TOKEN}
+POST /dev/token
+expect-status 200
+save token access_token
+header Authorization: Bearer ${token}
 POST /api/items {"name": "", "quantity": 1}
 expect-status 400
 POST /api/items {"name": "Widget", "quantity": 0}

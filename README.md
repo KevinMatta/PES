@@ -19,7 +19,7 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 | Command | What it does |
 |---|---|
 | `pes create --stack <s> --name <n>` | Generate a project (stacks: `pes info stacks`; profiles: `pes info profiles`). `--verify` builds, tests and validates it. |
-| `pes validate [--phase fast\|full] [--scope <path>]` | Run real checks; report errors, warnings, standards passed/failed, exemptions and fixes. Exit 1 on failure. |
+| `pes validate [--phase fast\|full] [--scope <path>] [--all]` | Run real checks; report errors, warnings, standards passed/failed, exemptions and fixes. Exit 1 on failure. |
 | `pes audit [<scope>] [--category <c>]` | Scoped audit plus the standards that need human/agent judgment and size hotspots. |
 | `pes update [--apply]` | Show the impact of newer standards/plugins (added, changed, breaking, migrations); apply only on request. |
 | `pes doctor` | Tools, versions, catalogue, CI and agent-file sync. |
@@ -40,6 +40,18 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 | `pes skills list|install` | Recommended third-party skills (frontend design, Cloudflare security audit), pinned by commit, installed on demand. |
 | `pes mcp` | Read-only MCP server (stdio) exposing the same commands as tools. |
 | `pes metrics record\|report` | Record and summarise tokens, cost, retries, interventions — only what you provide, never estimated. |
+
+## Try it
+
+```powershell
+./examples/tour.ps1
+```
+
+Runs the main commands on throwaway projects and shows their output (needs PowerShell 7, git and the .NET SDK).
+
+## Your own rules
+
+Keep a team's standards, checks and profiles in a separate private folder or repository and point `PES_PACKS` at it. See [examples/pack-acme](examples/pack-acme/README.md).
 
 ## Layout
 

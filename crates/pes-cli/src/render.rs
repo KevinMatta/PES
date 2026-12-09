@@ -10,13 +10,17 @@ fn sev(s: Severity) -> &'static str {
     }
 }
 
-/// Human-readable report. Failures are detailed; passes are summarised.
-pub fn print_report(title: &str, report: &Report, registry: &Registry) {
+const FINDINGS_SHOWN: usize = 3;
+
+/// Human-readable report. Failures are detailed; passes are summarised. Without `all`, each
+/// check lists its first findings only, so a repository with old debt stays readable.
+pub fn print_report(title: &str, report: &Report, registry: &Registry, all: bool) {
     println!("{title}");
     for r in report.results.iter().filter(|r| r.status == Status::Failed) {
         let name = registry.get(&r.standard).map(|s| s.name.as_str()).unwrap_or("");
         println!("\nFAIL {}  {}  [{}]", r.standard, name, r.check);
-        for f in &r.findings {
+        let shown = if all { r.findings.len() } else { FINDINGS_SHOWN.min(r.findings.len()) };
+        for f in &r.findings[..shown] {
             let loc = f.location.as_deref().unwrap_or("-");
             println!("  {} {}: {}", sev(f.severity), loc, f.message);
             if let Some(d) = &f.detail {
@@ -24,13 +28,21 @@ pub fn print_report(title: &str, report: &Report, registry: &Registry) {
                     println!("      | {line}");
                 }
             }
-            if let Some(fix) = &f.fix {
-                println!("      fix: {fix}");
-            }
+        }
+        if shown < r.findings.len() {
+            println!("  ... {} more of the same (add --all to list them)", r.findings.len() - shown);
+        }
+        if let Some(fix) = r.findings.first().and_then(|f| f.fix.as_ref()) {
+            println!("      fix: {fix}");
         }
     }
-    for r in report.results.iter().filter(|r| r.status == Status::Exempt) {
-        println!("\nEXEMPT {}  [{}]  {}", r.standard, r.check, r.note.as_deref().unwrap_or(""));
+    let exempt: Vec<&CheckResult> = report.results.iter().filter(|r| r.status == Status::Exempt).collect();
+    if all {
+        for r in &exempt {
+            println!("\nEXEMPT {}  [{}]  {}", r.standard, r.check, r.note.as_deref().unwrap_or(""));
+        }
+    } else if !exempt.is_empty() {
+        println!("\nExempt: {} checks covered by .pes/exceptions.toml (add --all to list them)", exempt.len());
     }
     let skipped: Vec<&CheckResult> = report.results.iter().filter(|r| r.status == Status::Skipped).collect();
     if !skipped.is_empty() {
@@ -41,7 +53,8 @@ pub fn print_report(title: &str, report: &Report, registry: &Registry) {
     }
 
     let (passed, failed) = standards_outcome(report);
-    println!("\nStandards passed ({}): {}", passed.len(), passed.join(", "));
+    let listed = if all { format!(": {}", passed.join(", ")) } else { String::new() };
+    println!("\nStandards passed ({}){listed}", passed.len());
     println!("Standards failed ({}): {}", failed.len(), failed.join(", "));
     println!(
         "Checks: {} passed, {} failed, {} exempt, {} skipped | errors: {}, warnings: {}",

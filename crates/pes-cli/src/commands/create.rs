@@ -99,6 +99,7 @@ pub fn run(app: &App, a: CreateArgs) -> Result<i32> {
     // Prove the generated project works: build/test commands per part, then PES validation.
     run_stack_commands(app, &plan.config, &target, Phase::Verify)?;
     let va = crate::cli::ValidateArgs {
+        all: false,
         path: target.clone(),
         phase: crate::cli::PhaseArg::Full,
         scope: None,

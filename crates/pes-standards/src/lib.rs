@@ -79,7 +79,7 @@ impl Registry {
         for s in self.standards.values() {
             let at = |m: &str| format!("{} ({}): {m}", s.id, s.path);
             if !valid_id(&s.id) {
-                problems.push(at("id must match PES-<CAT>-<NNN>"));
+                problems.push(at("id must match <OWNER>-<CAT>-<NNN>"));
             }
             if semver::Version::parse(&s.version).is_err() {
                 problems.push(at("version is not valid SemVer"));
@@ -154,10 +154,12 @@ mod tests {
 /// `PES-<CAT>-<NNN>`: CAT is 2-8 uppercase letters, NNN is three digits.
 fn valid_id(id: &str) -> bool {
     let mut parts = id.split('-');
-    let (Some("PES"), Some(cat), Some(num), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+    let (Some(owner), Some(cat), Some(num), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
         return false;
     };
-    (2..=8).contains(&cat.len()) && cat.chars().all(|c| c.is_ascii_uppercase()) && num.len() == 3 && num.chars().all(|c| c.is_ascii_digit())
+    // `PES` is this catalogue; a pack uses the prefix of its own organisation.
+    let letters = |text: &str| (2..=8).contains(&text.len()) && text.chars().all(|c| c.is_ascii_uppercase());
+    letters(owner) && letters(cat) && num.len() == 3 && num.chars().all(|c| c.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -167,9 +169,10 @@ mod id_tests {
     #[test]
     fn id_format() {
         assert!(valid_id("PES-CPLX-001"));
+        assert!(valid_id("ACME-DB-001"));
         assert!(!valid_id("PES-C-001"));
         assert!(!valid_id("PES-CPLX-1"));
-        assert!(!valid_id("XXX-CPLX-001"));
+        assert!(!valid_id("acme-CPLX-001"));
         assert!(!valid_id("PES-CPLX-001-X"));
     }
 }

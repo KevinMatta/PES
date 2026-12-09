@@ -20,6 +20,10 @@ builder.Services.AddHealthChecks();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+if (builder.Environment.IsDevelopment())
+{
+    DevelopmentTokens.Register(builder.Services);
+}
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
@@ -61,6 +65,10 @@ app.UseAuthorization();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapHealthChecks("/health").AllowAnonymous();
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/dev/token", (DevelopmentTokens tokens) => tokens.Issue()).AllowAnonymous().ExcludeFromDescription();
+}
 
 app.MapApplicationFeatures();
 

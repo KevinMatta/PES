@@ -1,7 +1,10 @@
 user: Create an item and read it back
 code: src/[[ Name ]].Api/Endpoints/ItemsEndpoints.cs
 
-header Authorization: Bearer ${API_TOKEN}
+POST /dev/token
+expect-status 200
+save token access_token
+header Authorization: Bearer ${token}
 POST /api/items {"name": "Widget ${unique}", "quantity": 3}
 expect-status 201
 save id id

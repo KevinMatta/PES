@@ -28,6 +28,7 @@ pub fn run_audit(app: &App, a: AuditArgs) -> Result<i32> {
         ),
         &report,
         &app.registry,
+        true,
     );
 
     // Standards in scope that no executable check covers: these need a reviewer's judgment.

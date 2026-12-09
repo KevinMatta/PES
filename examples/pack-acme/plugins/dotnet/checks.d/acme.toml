@@ -1,0 +1,10 @@
+[[check]]
+id = "acme.no-local-time"
+standard = "ACME-DB-001"
+phase = "fast"
+message = "Local time is used; it does not survive PostgreSQL or a change of server."
+fix = "Inject TimeProvider and use GetUtcNow()."
+kind = "forbid_pattern"
+code_only = true
+glob = "src/**/*.cs"
+pattern = '\bDateTime(Offset)?\.Now\b'

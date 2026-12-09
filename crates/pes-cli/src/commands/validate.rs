@@ -30,7 +30,7 @@ pub fn run_validation(app: &App, a: &ValidateArgs) -> Result<(pes_core::Report, 
 pub fn run(app: &App, a: ValidateArgs) -> Result<i32> {
     let (report, title) = run_validation(app, &a)?;
     match a.format {
-        Format::Text => render::print_report(&title, &report, &app.registry),
+        Format::Text => render::print_report(&title, &report, &app.registry, a.all),
         Format::Json => println!("{}", serde_json::to_string_pretty(&render::report_json(&report))?),
     }
     Ok(if report.ok() { 0 } else { 1 })

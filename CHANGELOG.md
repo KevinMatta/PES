@@ -18,3 +18,12 @@
 - React, Angular, .NET: tests fail below a branch coverage floor (PES-TEST-011) and templates test limits and failures; feature map is mandatory (PES-AI-007).
 - Comments banned in Angular and .NET too (PES-DOC-007); Angular effects banned outside `core` (PES-FE-011).
 - Frontend templates ship an in-memory backend (`npm run api`) so the app and its flows run without a server.
+- `pes validate` shows three findings per check and one line for exemptions; `--all` lists everything.
+- `pes adopt --baseline` records one exception per failing check and file (`check`, `paths`), so violations in other files still fail. It used to exempt whole standards.
+- `pes adopt` sets `source` when the code lives outside `src/`, and says which files the code rules do not read.
+- Checks: `code_only = true` ignores strings, comments and Rust test modules; a tool missing from the project is skipped, not failed; Python checks no longer create `.venv` or caches.
+- PES-SEC-012 and PES-SEC-004 now apply to Python (and 012 to Node): their checks never ran there.
+- `pes context` and `pes map` read Python and JavaScript and say which files they cannot read.
+- Flows: clean browser state per flow, absolute URLs and form bodies in requests; .NET APIs issue a development token at `POST /dev/token`.
+- Packs can add rules to an existing stack (`plugins/<stack>/checks.d/`) under their own id prefix; example in `examples/pack-acme/`.
+- `examples/tour.ps1`: guided tour of the commands on throwaway projects.

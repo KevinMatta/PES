@@ -1,0 +1,72 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Options;
+
+namespace [[ Name ]].Api.Tests;
+
+public sealed class DevelopmentTokenTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private static readonly Uri TokenEndpoint = new("/dev/token", UriKind.Relative);
+    private static readonly Uri Items = new("/api/items", UriKind.Relative);
+
+    [Fact]
+    public async Task A_token_from_the_development_endpoint_opens_the_api()
+    {
+        using var client = factory.CreateAnonymousClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var issued = await client.PostAsync(TokenEndpoint, null, cancellationToken);
+        var body = await issued.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("access_token").GetString());
+        using var response = await client.GetAsync(Items, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void Its_key_is_trusted_even_when_no_other_issuer_or_key_is_configured()
+    {
+        var services = new ServiceCollection();
+        Security.DevelopmentTokens.Register(services);
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+
+        Assert.Single(options.TokenValidationParameters.ValidIssuers!);
+        Assert.Single(options.TokenValidationParameters.IssuerSigningKeys!);
+    }
+
+    [Fact]
+    public async Task A_tampered_token_is_refused()
+    {
+        using var client = factory.CreateAnonymousClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var issued = await client.PostAsync(TokenEndpoint, null, cancellationToken);
+        var body = await issued.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("access_token").GetString() + "x");
+
+        using var response = await client.GetAsync(Items, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task The_token_endpoint_does_not_exist_outside_development(string environment)
+    {
+        using var other = factory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        using var client = other.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var authenticated = factory.CreateAuthenticatedClient();
+        client.DefaultRequestHeaders.Authorization = authenticated.DefaultRequestHeaders.Authorization;
+
+        using var response = await client.PostAsync(TokenEndpoint, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+}

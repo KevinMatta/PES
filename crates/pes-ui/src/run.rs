@@ -68,6 +68,7 @@ fn run_browser(flow: &Flow, base: &str) -> Result<(), Failure> {
     let open = |route: &str| -> Result<Page> {
         session::start()?;
         let mut page = Page::attach()?;
+        page.reset(base)?;
         page.open(&format!("{base}{route}"))?;
         Ok(page)
     };
@@ -104,8 +105,9 @@ impl HttpState {
                 self.headers.insert(name.clone(), value);
             }
             Step::Request { method, path, body } => {
-                let url = format!("{base}{}", self.expand(path)?);
-                let body = body.as_deref().map(|b| self.expand(b)).transpose()?;
+                let path = self.expand(path)?;
+                let url = if path.starts_with('/') { format!("{base}{path}") } else { path };
+                let body = body.as_deref().map(|b| self.body_of(b)).transpose()?;
                 self.send(agent, method, &url, body)?;
             }
             Step::Status(expected) => {
@@ -135,13 +137,25 @@ impl HttpState {
         Ok(())
     }
 
-    fn send(&mut self, agent: &ureq::Agent, method: &str, url: &str, body: Option<String>) -> Result<()> {
+    /// A body starting with `{` or `[` is JSON; anything else is a form, as token endpoints expect.
+    fn body_of(&self, template: &str) -> Result<(&'static str, String)> {
+        if template.starts_with(['{', '[']) {
+            return Ok(("application/json", self.expand(template)?));
+        }
+        let encoded = template.split('&').map(|pair| {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            Ok(format!("{}={}", percent_encode(&self.expand(name)?), percent_encode(&self.expand(value)?)))
+        });
+        Ok(("application/x-www-form-urlencoded", encoded.collect::<Result<Vec<_>>>()?.join("&")))
+    }
+
+    fn send(&mut self, agent: &ureq::Agent, method: &str, url: &str, body: Option<(&str, String)>) -> Result<()> {
         let mut request = ureq::http::Request::builder().method(method).uri(url);
         for (name, value) in &self.headers {
             request = request.header(name, value);
         }
         let response = match body {
-            Some(body) => agent.run(request.header("Content-Type", "application/json").body(body)?),
+            Some((content_type, body)) => agent.run(request.header("Content-Type", content_type).body(body)?),
             None => agent.run(request.body(())?),
         };
         let mut response = response.with_context(|| format!("could not reach {url} (is the app running?)"))?;
@@ -149,6 +163,15 @@ impl HttpState {
         self.body = response.body_mut().read_to_string()?;
         Ok(())
     }
+}
+
+fn percent_encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
 }
 
 fn excerpt(body: &str) -> String {
@@ -233,6 +256,15 @@ mod tests {
         let base = server(vec![OK]);
         let missing = run_flow(&flow("GET /a\nsave x name\nexpect-status 200"), &base).unwrap_err();
         assert!(missing.reason.contains("no `name` field"), "{}", missing.reason);
+    }
+
+    #[test]
+    fn a_form_body_is_encoded_and_a_json_body_is_left_alone() {
+        let mut state = HttpState::default();
+        state.variables.insert("secret".into(), "a&b=c d".into());
+        let form = state.body_of("grant_type=client_credentials&client_secret=${secret}").unwrap();
+        assert_eq!(form, ("application/x-www-form-urlencoded", "grant_type=client_credentials&client_secret=a%26b%3Dc%20d".into()));
+        assert_eq!(state.body_of("{\"a\": 1}").unwrap().0, "application/json");
     }
 
     #[test]

@@ -136,6 +136,9 @@ pub struct ValidateArgs {
     pub strict_tools: bool,
     #[arg(long, value_enum, default_value = "text")]
     pub format: Format,
+    /// List every finding and every passed standard
+    #[arg(long)]
+    pub all: bool,
 }
 
 #[derive(Args)]

@@ -1,7 +1,10 @@
 user: Order an item that is in the catalog
 code: src/[[ Name ]].Modules.Orders
 
-header Authorization: Bearer ${API_TOKEN}
+POST /dev/token
+expect-status 200
+save token access_token
+header Authorization: Bearer ${token}
 POST /api/items {"name": "Widget ${unique}", "quantity": 3}
 expect-status 201
 save item id

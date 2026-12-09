@@ -81,9 +81,18 @@ Api  ->  Infrastructure  ->  Application  ->  Domain
 `FEATURES.md` lists what a caller can do; each row is a file in `flows/`. To replay them against the running API:
 
 ```bash
-export API_TOKEN=$(dotnet user-jwts create --project src/[[ Name ]].Api --audience [[ name_kebab ]]-api --output token)
 dotnet run --project src/[[ Name ]].Api --launch-profile http
-pes flow run
+pes flow run     # in a second terminal
 ```
 
-Create the token before starting the API: it adds the development issuer to the settings. After changing a flow, run `pes flow map`.
+The API refuses anonymous calls, so each flow first asks `POST /dev/token` for a token. That endpoint exists only when the
+environment is Development, and its signing key is new on every start. With a real identity provider, replace the first
+lines of a flow with your token request (a full URL and a form body are accepted), keeping secrets in environment variables:
+
+```
+POST https://login.example.com/oauth/token grant_type=client_credentials&client_id=${CLIENT_ID}&client_secret=${CLIENT_SECRET}
+save token access_token
+header Authorization: Bearer ${token}
+```
+
+After changing a flow, run `pes flow map`.

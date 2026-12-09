@@ -10,7 +10,7 @@ message = "`ruff check` reports lint errors (all selected rules are errors)."
 fix = "Run `uv run ruff check`, then fix each finding in code. Do not add `# noqa` or widen `ignore` in pyproject.toml to hide it."
 kind = "command"
 tool = "uv"
-run = ["uv", "run", "ruff", "check"]
+run = ["uv", "run", "--no-project", "ruff", "check", "--no-cache"]
 timeout_secs = 600
 
 [[check]]
@@ -41,7 +41,7 @@ message = "`mypy` (strict) reports type errors."
 fix = "Run `uv run mypy` and fix the annotations or the code. Do not add `# type: ignore` or `Any` to silence it."
 kind = "command"
 tool = "uv"
-run = ["uv", "run", "mypy"]
+run = ["uv", "run", "--no-project", "python", "-m", "mypy"]
 timeout_secs = 600
 
 [[check]]
@@ -62,7 +62,7 @@ message = "`ruff format --check` reports files that are not formatted."
 fix = "Run `uv run ruff format` and commit the result."
 kind = "command"
 tool = "uv"
-run = ["uv", "run", "ruff", "format", "--check"]
+run = ["uv", "run", "--no-project", "ruff", "format", "--check", "--no-cache"]
 timeout_secs = 600
 
 [[check]]
@@ -283,7 +283,7 @@ message = "`pytest` fails."
 fix = "Run `uv run pytest` and fix the failing tests or the code they exercise; do not delete or skip tests to get green."
 kind = "command"
 tool = "uv"
-run = ["uv", "run", "pytest"]
+run = ["uv", "run", "--no-project", "python", "-m", "pytest", "-p", "no:cacheprovider"]
 timeout_secs = 1200
 
 [[check]]
@@ -303,6 +303,7 @@ phase = "fast"
 message = "A test sleeps, which makes it slow and flaky."
 fix = "Inject a fake clock/sleep function (as RetryPolicy.sleep does) or wait on the real condition; never call time.sleep or asyncio.sleep in tests."
 kind = "forbid_pattern"
+code_only = true
 glob = "tests/**/*.py"
 pattern = '\b(time|asyncio)\.sleep\s*\('
 
@@ -401,6 +402,7 @@ phase = "fast"
 message = "eval() or exec() evaluates dynamic code."
 fix = "Parse data with json/ast.literal_eval or dispatch through a dict of functions; never eval/exec strings."
 kind = "forbid_pattern"
+code_only = true
 glob = "{src,tests}/**/*.py"
 pattern = '(^|[^\w.])(eval|exec)\s*\('
 
@@ -435,6 +437,7 @@ phase = "fast"
 message = "print()/pprint() used for diagnostics instead of logging."
 fix = "Use `logger = logging.getLogger(__name__)` and `logger.info(\"message\", extra={...})`. CLI results go through the output module (src/<pkg>/output.py), the only file allowed to print."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.py"
 pattern = '^\s*(print|pprint)\s*\('
 exclude = ["src/**/output.py"]

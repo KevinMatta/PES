@@ -59,6 +59,7 @@ standard = "PES-QUAL-002"
 message = "`any` defeats strict type safety."
 fix = "Replace `any` with a precise type, a generic, or `unknown` plus narrowing (type guard or zod schema parse)."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.ts"
 pattern = '''(:\s*any\b|\bas\s+any\b|<any(\[\])?>|\bany\[\])'''
 
@@ -494,6 +495,7 @@ standard = "PES-SEC-012"
 message = "Dynamic code evaluation found (eval, new Function, string timers)."
 fix = "Remove it: use a lookup table of functions, JSON.parse plus a zod schema for data, or a typed strategy. Never build code from strings."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.ts"
 pattern = '''(\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(\s*['"`]|\bset(Timeout|Interval)\s*\(\s*['"`])'''
 
@@ -559,6 +561,7 @@ standard = "PES-OBS-001"
 message = "console.* output found in application code."
 fix = "Use the structured logger (request.log / app.log in the api, the pino logger in the worker) or, in the CLI, the Output object (src/cli/output.ts)."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.ts"
 pattern = '''\bconsole\s*\.\s*(log|info|warn|error|debug|trace|dir|table)\b'''
 exclude = ["**/*.test.ts"]

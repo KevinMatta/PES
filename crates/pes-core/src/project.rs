@@ -22,6 +22,9 @@ pub struct Part {
     pub plugin: String,
     pub stack: String,
     pub dir: String,
+    /// Folder that holds the code when it is not `src/`; the rules read it in place of `src/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

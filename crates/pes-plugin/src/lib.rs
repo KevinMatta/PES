@@ -127,11 +127,14 @@ pub enum CheckKind {
         any: bool,
     },
     /// No file matching `glob` (minus `exclude`) may match `pattern` (regex).
+    /// With `code_only`, string contents, comments and Rust test items are ignored.
     ForbidPattern {
         glob: String,
         pattern: String,
         #[serde(default)]
         exclude: Vec<String>,
+        #[serde(default)]
+        code_only: bool,
     },
     /// Every file matching `features` belongs to a flow in `flows/`, and FEATURES.md matches them.
     FeatureMap { features: String },
@@ -191,14 +194,21 @@ impl Plugin {
         if manifest.id != id {
             return Err(PesError::invalid("plugin", &mpath, "manifest id differs from directory name"));
         }
-        let cpath = format!("{root}/checks.toml");
-        let checks = match bundle.text(&cpath) {
-            Some(t) => {
-                let f: ChecksFile = toml::from_str(t).map_err(|e| PesError::invalid("checks", &cpath, e.to_string()))?;
-                f.checks
+        // `checks.d/` lets a pack add rules to a stack it does not own.
+        let extra = format!("{root}/checks.d/");
+        let mut files = vec![format!("{root}/checks.toml")];
+        files.extend(bundle.files_under(&extra).map(|(path, _)| path.to_string()).filter(|path| path.ends_with(".toml")));
+        let mut checks: Vec<CheckDef> = Vec::new();
+        for path in files {
+            let Some(text) = bundle.text(&path) else { continue };
+            let file: ChecksFile = toml::from_str(text).map_err(|e| PesError::invalid("checks", &path, e.to_string()))?;
+            for check in file.checks {
+                if checks.iter().any(|known| known.id == check.id) {
+                    return Err(PesError::invalid("checks", &path, format!("check '{}' already exists", check.id)));
+                }
+                checks.push(check);
             }
-            None => Vec::new(),
-        };
+        }
         Ok(Plugin { manifest, checks, root })
     }
 

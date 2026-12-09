@@ -121,7 +121,10 @@ kind = "file_contains"                 # + kind-specific fields below
 Kinds (paths/globs are relative to the part directory; globs use forward slashes, `**` allowed):
 - `file_exists`      `paths = ["a", "b"]` — at least one exists.
 - `file_contains`    `glob`, `pattern` (Rust regex; use `(?m)`/`(?s)` flags) — at least one file matches the glob and **every** match contains the pattern. Set `any = true` when one matching file is enough (eval assertions such as "some test covers X").
-- `forbid_pattern`   `glob`, `pattern`, `exclude = [globs]` — no matching line anywhere (reported with `file:line`).
+- `forbid_pattern`   `glob`, `pattern`, `exclude = [globs]`, `code_only` — no matching line anywhere (reported with `file:line`). `code_only = true` skips string contents, comments and Rust test items (cs, py, rs, ts, tsx); use it for rules about code constructs.
+- A glob that starts with `src/` follows the project's `source` folder when `.pes/pes.toml` sets one.
+- A standard's `applies_to` must cover the stacks whose checks reference it, directly or through their profile tags; otherwise the check never runs.
+- An exception in `.pes/exceptions.toml` may name one `check` of its standard, besides `paths`.
 - `max_lines`        `glob`, `max`, `exclude`.
 - `feature_map`      `features` (glob of page or endpoint files) — each belongs to a flow in `flows/` and `FEATURES.md` matches `pes flow map`.
 - `no_comments`      `glob`, `exclude` — C# only, parsed; allows `// why: <external constraint>`.
@@ -172,4 +175,4 @@ A pack is a directory shaped like this repository (`standards/`, `profiles/`, `p
 - Where packs are read from: every entry of the `PES_PACKS` environment variable (platform path-list syntax), then each sub-directory of `~/.pes/packs/`.
 - A pack can **add** files but never **replace** one of the catalogue (an attempt fails with an explicit error), so it cannot silently weaken a standard. The one exception is `skills/external.toml`, whose entries are appended.
 - `pes info packs` shows what is loaded. A project adopted with a pack profile needs that pack present to validate.
-- Typical use: a profile that selects only some categories of standards, extra checks in a plugin of its own, and third-party or internal skills listed in `skills/external.toml`.
+- Typical use: a profile that selects only some categories of standards, extra checks for an existing stack in `plugins/<stack>/checks.d/*.toml` (check ids must be new), and third-party or internal skills listed in `skills/external.toml`. A working example is in `examples/pack-acme/`.

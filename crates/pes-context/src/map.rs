@@ -44,15 +44,24 @@ pub struct FileEntry {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RepoMap {
     pub files: Vec<FileEntry>,
+    /// Source files left out because there is no parser for their extension.
+    pub unmapped: BTreeMap<String, usize>,
 }
 
+const WITHOUT_PARSER: [&str; 14] = ["c", "cpp", "dart", "ex", "go", "java", "kt", "php", "rb", "scala", "sql", "svelte", "swift", "vue"];
+
 fn lang_of(path: &str) -> Option<&'static str> {
+    if path.ends_with(".min.js") {
+        return None;
+    }
     let ext = path.rsplit('.').next()?;
     match ext {
         "cs" => Some("csharp"),
         "ts" => Some("typescript"),
         "tsx" => Some("tsx"),
         "rs" => Some("rust"),
+        "py" => Some("python"),
+        "js" | "jsx" | "mjs" | "cjs" => Some("javascript"),
         _ => None,
     }
 }
@@ -62,6 +71,8 @@ fn language(lang: &str) -> tree_sitter::Language {
         "csharp" => tree_sitter_c_sharp::LANGUAGE.into(),
         "typescript" => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
         "tsx" => tree_sitter_typescript::LANGUAGE_TSX.into(),
+        "python" => tree_sitter_python::LANGUAGE.into(),
+        "javascript" => tree_sitter_javascript::LANGUAGE.into(),
         _ => tree_sitter_rust::LANGUAGE.into(),
     }
 }
@@ -81,6 +92,11 @@ fn symbol_kind(lang: &str, kind: &str) -> Option<&'static str> {
         ("typescript" | "tsx", "method_definition") => Some("method"),
         ("typescript" | "tsx", "type_alias_declaration") => Some("type"),
         ("typescript" | "tsx", "enum_declaration") => Some("enum"),
+        ("python", "class_definition") => Some("class"),
+        ("python", "function_definition") => Some("function"),
+        ("javascript", "class_declaration") => Some("class"),
+        ("javascript", "function_declaration") => Some("function"),
+        ("javascript", "method_definition") => Some("method"),
         ("rust", "struct_item") => Some("struct"),
         ("rust", "enum_item") => Some("enum"),
         ("rust", "trait_item") => Some("trait"),
@@ -109,7 +125,13 @@ fn collect(node: Node, src: &[u8], lang: &str, entry: &mut FileEntry) {
                 entry.imports.push(t.to_string());
             }
         }
-        ("typescript" | "tsx", "import_statement") => {
+        ("python", "import_from_statement" | "import_statement") => {
+            let field = if kind == "import_statement" { "name" } else { "module_name" };
+            if let Some(module) = node.child_by_field_name(field).and_then(|n| n.utf8_text(src).ok()) {
+                entry.imports.push(module.to_string());
+            }
+        }
+        ("typescript" | "tsx" | "javascript", "import_statement") => {
             if let Some(s) = node.child_by_field_name("source").and_then(|n| n.utf8_text(src).ok()) {
                 entry.imports.push(s.trim_matches(['\'', '"']).to_string());
             }
@@ -125,15 +147,16 @@ fn collect(node: Node, src: &[u8], lang: &str, entry: &mut FileEntry) {
 /// Minimal-API endpoints, attribute endpoints, Angular selectors. The patterns are literals
 /// verified by the unit tests below, so compilation cannot fail at runtime.
 #[allow(clippy::expect_used)]
-fn endpoint_regexes() -> (Regex, Regex, Regex) {
+fn endpoint_regexes() -> (Regex, Regex, Regex, Regex) {
     (
         Regex::new(r#"\.Map(Get|Post|Put|Delete|Patch)\s*\(\s*"([^"]*)""#).expect("static regex"),
         Regex::new(r#"\[Http(Get|Post|Put|Delete|Patch)(?:\(\s*"([^"]*)"\s*\))?\]"#).expect("static regex"),
         Regex::new(r#"selector:\s*['"]([^'"]+)['"]"#).expect("static regex"),
+        Regex::new(r#"^\s*@\w+\.(get|post|put|delete|patch)\(\s*['"]([^'"]*)['"]"#).expect("static regex"),
     )
 }
 
-fn parse_file(root: &Path, rel: &str, lang: &'static str, rx: &(Regex, Regex, Regex)) -> Option<FileEntry> {
+fn parse_file(root: &Path, rel: &str, lang: &'static str, rx: &(Regex, Regex, Regex, Regex)) -> Option<FileEntry> {
     let text = std::fs::read_to_string(root.join(rel)).ok()?;
     if text.len() > 600_000 {
         return None;
@@ -157,7 +180,7 @@ fn parse_file(root: &Path, rel: &str, lang: &'static str, rx: &(Regex, Regex, Re
         }
     }
     for (i, line) in text.lines().enumerate() {
-        for re in [&rx.0, &rx.1] {
+        for re in [&rx.0, &rx.1, &rx.3] {
             if let Some(c) = re.captures(line) {
                 entry.endpoints.push(Endpoint {
                     method: c.get(1).map(|m| m.as_str().to_uppercase()).unwrap_or_default(),
@@ -194,25 +217,46 @@ fn resolve_ts(from: &str, spec: &str, known: &BTreeSet<String>) -> Option<String
         }
     }
     let base = parts.join("/");
-    [format!("{base}.ts"), format!("{base}/index.ts"), format!("{base}.tsx"), base.clone()].into_iter().find(|c| known.contains(c))
+    ["", ".ts", "/index.ts", ".tsx", ".js", ".jsx", "/index.js"].iter().map(|end| format!("{base}{end}")).find(|c| known.contains(c))
+}
+
+/// Resolve `a.b.c` or `..c` against the known Python files, from the root or from `src/`.
+fn resolve_python(from: &str, module: &str, known: &BTreeSet<String>) -> Option<String> {
+    let dots = module.len() - module.trim_start_matches('.').len();
+    let mut parts: Vec<&str> = Vec::new();
+    if dots > 0 {
+        parts = from.split('/').collect();
+        parts.truncate(parts.len().saturating_sub(dots));
+    }
+    parts.extend(module.trim_start_matches('.').split('.').filter(|s| !s.is_empty()));
+    let base = parts.join("/");
+    [format!("{base}.py"), format!("{base}/__init__.py"), format!("src/{base}.py"), format!("src/{base}/__init__.py")]
+        .into_iter()
+        .find(|c| known.contains(c))
 }
 
 /// Build the map for `root`, optionally restricted to a sub-path.
 pub fn build_map(root: &Path, scope: Option<&str>) -> RepoMap {
     let all = list_files(root);
     let rx = endpoint_regexes();
-    let mut files: Vec<FileEntry> = all
-        .iter()
-        .filter(|p| match scope {
-            None => true,
-            Some(s) => {
-                let s = s.replace('\\', "/");
-                let s = s.trim_end_matches('/');
-                p.as_str() == s || p.starts_with(&format!("{s}/"))
+    let in_scope = |p: &&String| match scope {
+        None => true,
+        Some(s) => {
+            let s = s.replace('\\', "/");
+            let s = s.trim_end_matches('/');
+            p.as_str() == s || p.starts_with(&format!("{s}/"))
+        }
+    };
+    let mut files: Vec<FileEntry> =
+        all.iter().filter(in_scope).filter_map(|p| lang_of(p).and_then(|l| parse_file(root, p, l, &rx))).collect();
+    let mut unmapped: BTreeMap<String, usize> = BTreeMap::new();
+    for path in all.iter().filter(in_scope) {
+        if let Some((_, ext)) = path.rsplit_once('.') {
+            if WITHOUT_PARSER.contains(&ext) {
+                *unmapped.entry(format!(".{ext}")).or_default() += 1;
             }
-        })
-        .filter_map(|p| lang_of(p).and_then(|l| parse_file(root, p, l, &rx)))
-        .collect();
+        }
+    }
 
     let known: BTreeSet<String> = files.iter().map(|f| f.path.clone()).collect();
     let mut ns_files: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -229,8 +273,9 @@ pub fn build_map(root: &Path, scope: Option<&str>) -> RepoMap {
                 if let Some(targets) = ns_files.get(imp) {
                     deps.extend(targets.iter().filter(|t| **t != f.path).cloned());
                 }
-            } else if let Some(t) = resolve_ts(&f.path, imp, &known) {
-                deps.insert(t);
+            } else {
+                let resolve = if f.lang == "python" { resolve_python } else { resolve_ts };
+                deps.extend(resolve(&f.path, imp, &known).filter(|t| *t != f.path));
             }
         }
         for d in &deps {
@@ -242,7 +287,16 @@ pub fn build_map(root: &Path, scope: Option<&str>) -> RepoMap {
         f.inbound = inbound.get(&f.path).copied().unwrap_or(0);
     }
     files.sort_by(|a, b| b.inbound.cmp(&a.inbound).then(a.path.cmp(&b.path)));
-    RepoMap { files }
+    RepoMap { files, unmapped }
+}
+
+/// One line naming what the map cannot see, so nobody mistakes it for the whole repository.
+pub fn unmapped_note(map: &RepoMap) -> Option<String> {
+    if map.unmapped.is_empty() {
+        return None;
+    }
+    let list: Vec<String> = map.unmapped.iter().map(|(ext, n)| format!("{n} {ext}")).collect();
+    Some(format!("Not mapped (no parser): {} files. Search them directly.", list.join(", ")))
 }
 
 /// Compact text rendering within a line budget. Most-depended-on files come first.
@@ -287,6 +341,10 @@ pub fn render_map(map: &RepoMap, max_lines: usize) -> String {
     }
     if shown < map.files.len() {
         out.push_str(&format!("  ... {} more files omitted (use --scope <dir> or raise --max-lines)\n", map.files.len() - shown));
+    }
+    if let Some(note) = unmapped_note(map) {
+        out.push_str(&note);
+        out.push('\n');
     }
     out
 }
@@ -333,6 +391,21 @@ mod tests {
         assert_eq!(a.inbound, 1);
         let b = m.files.iter().find(|f| f.path == "src/b.component.ts").unwrap();
         assert_eq!(b.components, vec!["app-b".to_string()]);
+    }
+
+    #[test]
+    fn maps_python_symbols_imports_and_routes_and_names_what_it_cannot_read() {
+        let d = tempfile::tempdir().unwrap();
+        write(d.path(), "app/history.py", "class HistoryStore:\n    def add(self):\n        pass\n");
+        write(d.path(), "app/web.py", "from .history import HistoryStore\n\n@router.get(\"/health\")\ndef health():\n    pass\n");
+        write(d.path(), "main.go", "package main\n");
+        let m = build_map(d.path(), None);
+        let history = m.files.iter().find(|f| f.path == "app/history.py").unwrap();
+        assert_eq!(history.inbound, 1);
+        assert!(history.symbols.iter().any(|s| s.name == "HistoryStore"));
+        let web = m.files.iter().find(|f| f.path == "app/web.py").unwrap();
+        assert_eq!(web.endpoints[0].route, "/health");
+        assert!(unmapped_note(&m).unwrap().contains("1 .go"));
     }
 
     #[test]

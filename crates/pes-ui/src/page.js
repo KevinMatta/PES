@@ -16,7 +16,7 @@
   const clean = (text) => (text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const visible = (el) => {
     const box = el.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    return box.width > 0 && box.height > 0 && el.checkVisibility({ visibilityProperty: true });
   };
   const nameOf = (el) => {
     const labelled = el.getAttribute('aria-labelledby');
@@ -35,7 +35,8 @@
   const find = (target) => {
     if (/^e\d+$/.test(target)) return document.querySelector(`[data-pes-ref="${target}"]`);
     const wanted = target.toLowerCase();
-    const all = elements();
+    const actionable = (el) => !el.matches('h1,h2,h3,[role=alert],[role=status]');
+    const all = elements().sort((a, b) => actionable(b) - actionable(a));
     return (
       all.find((el) => nameOf(el).toLowerCase() === wanted) ||
       all.find((el) => nameOf(el).toLowerCase().includes(wanted))

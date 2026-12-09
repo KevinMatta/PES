@@ -132,6 +132,7 @@ phase = "fast"
 message = "unwrap() or expect() in production code panics instead of handling the error."
 fix = "Return a typed error (thiserror enum) and propagate it with `?`, or handle the None/Err case explicitly. Panicking helpers are only for tests/."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.rs"
 pattern = '\.unwrap\s*\(\s*\)|\.expect\s*\('
 exclude = ["**/target/**"]
@@ -143,6 +144,7 @@ phase = "fast"
 message = "An error is discarded silently (`Err(_) => {}`, `.ok();` or `let _ =`)."
 fix = "Handle the error: propagate it with `?`, log it with tracing::warn!/error! and recover, or map it into a typed error. If ignoring is correct, restructure so there is nothing to ignore."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.rs"
 pattern = 'Err\(_\)\s*=>\s*(\{\s*\}|\(\))|^\s*[^=\n/]*\.ok\(\)\s*;|\blet\s+_\s*='
 exclude = ["**/target/**"]
@@ -237,6 +239,7 @@ profiles = ["microservices"]
 message = "HTTP handler code touches storage, shared mutable state or outbound clients directly."
 fix = "Move the logic into src/domain.rs (or a repository/service behind a trait) and call it from the handler; handlers only extract, validate, call and map the result."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/http/**/*.rs"
 pattern = '\b(std::fs|tokio::fs|Mutex|RwLock|HashMap|sqlx|diesel|reqwest)\b'
 exclude = ["**/target/**"]
@@ -246,10 +249,11 @@ exclude = ["**/target/**"]
 id = "rust.tests-exist"
 standard = "PES-TEST-001"
 phase = "fast"
-message = "A file under tests/ contains no #[test] or #[tokio::test] function, or there is no tests/ directory."
-fix = "Add integration tests under tests/ that call the public API (or run the binary) and assert behavior. Shared helpers belong in a test file that also contains tests."
+message = "No #[test] or #[tokio::test] function exists in src/ or tests/."
+fix = "Add tests that call the public API and assert behavior: inline #[cfg(test)] modules or files under tests/."
 kind = "file_contains"
-glob = "tests/**/*.rs"
+glob = "{src,tests}/**/*.rs"
+any = true
 pattern = '#\[(tokio::)?test\]'
 
 [[check]]
@@ -280,6 +284,7 @@ phase = "fast"
 message = "A test sleeps, which makes it slow and flaky."
 fix = "Await the real condition (a channel, a Notify, a closed queue, a cancelled token) or use tokio::time::pause() and advance(); tokio::time::timeout is fine as a guard."
 kind = "forbid_pattern"
+code_only = true
 glob = "tests/**/*.rs"
 pattern = '\b(thread::sleep|time::sleep|sleep)\s*\('
 
@@ -291,6 +296,7 @@ phase = "fast"
 message = "println!/eprintln!/print!/eprint!/dbg! used for diagnostics instead of structured logging."
 fix = "Log with tracing (tracing::info!(order_id = %id, \"order placed\")). The CLI stack may print only inside src/output.rs; other binaries write results with std::io::Write on a locked handle in main."
 kind = "forbid_pattern"
+code_only = true
 glob = "src/**/*.rs"
 pattern = '\b(println|eprintln|print|eprint|dbg)!\s*[(\[{]'
 exclude = ["src/output.rs", "**/target/**"]

@@ -5,6 +5,7 @@
 //! lock validity) run in-process. `command` checks run real tools (dotnet, npx, ...) and
 //! are skipped, with a note, when the tool is not installed.
 
+mod code;
 mod comments;
 pub mod diff;
 mod exec;
@@ -77,7 +78,13 @@ fn norm(p: &str) -> String {
 /// Parts to scan. Projects without declared parts are treated as a single root part.
 fn parts_of(project: &LoadedProject) -> Vec<Part> {
     if project.config.parts.is_empty() {
-        project.config.project.ecosystems.iter().map(|e| Part { plugin: e.clone(), stack: String::new(), dir: ".".into() }).collect()
+        project
+            .config
+            .project
+            .ecosystems
+            .iter()
+            .map(|e| Part { plugin: e.clone(), stack: String::new(), dir: ".".into(), source: None })
+            .collect()
     } else {
         project.config.parts.clone()
     }
@@ -97,17 +104,17 @@ pub fn run(env: &Env, project: &LoadedProject, opts: &RunOptions) -> Result<Repo
     let active_ids: std::collections::BTreeSet<&str> = active.iter().map(|s| s.id.as_str()).collect();
 
     // `core` runs once at the project root; ecosystem plugins run per part.
-    let mut jobs: Vec<(&pes_plugin::Plugin, String)> = Vec::new();
+    let mut jobs: Vec<(&pes_plugin::Plugin, String, Option<String>)> = Vec::new();
     if let Some(core) = env.plugins.get("core") {
-        jobs.push((core, ".".into()));
+        jobs.push((core, ".".into(), None));
     }
     for part in parts_of(project) {
         if let Some(p) = env.plugins.get(&part.plugin) {
-            jobs.push((p, part.dir.clone()));
+            jobs.push((p, part.dir.clone(), part.source.clone()));
         }
     }
 
-    for (plugin, dir) in jobs {
+    for (plugin, dir, source) in jobs {
         let part_root = project.root.join(&dir);
         let mut file_cache: Option<Vec<String>> = None;
         for check in &plugin.checks {
@@ -130,7 +137,8 @@ pub fn run(env: &Env, project: &LoadedProject, opts: &RunOptions) -> Result<Repo
                     continue;
                 }
             }
-            let result = run_check(env, project, opts, check, &part_root, &dir, &mut file_cache)?;
+            let moved = source.as_deref().map(|folder| relocated(check, folder));
+            let result = run_check(env, project, opts, moved.as_ref().unwrap_or(check), &part_root, &dir, &mut file_cache)?;
             report.results.push(apply_exceptions(project, result, &dir));
         }
     }
@@ -196,20 +204,48 @@ pub fn check_on_dir(env: &Env, check: &CheckDef, dir: &Path) -> Result<CheckResu
     run_check(env, &project, &RunOptions::default(), check, dir, ".", &mut cache)
 }
 
+/// The same check reading `folder` wherever it says `src`.
+fn relocated(check: &CheckDef, folder: &str) -> CheckDef {
+    let folder = folder.trim_matches('/');
+    let at = |glob: &mut String| {
+        if let Some(rest) = glob.strip_prefix("src/") {
+            *glob = format!("{folder}/{rest}");
+        } else if let Some(rest) = glob.strip_prefix("{src,") {
+            *glob = format!("{{{folder},{rest}");
+        }
+    };
+    let mut check = check.clone();
+    match &mut check.kind {
+        CheckKind::FileContains { glob, .. } => at(glob),
+        CheckKind::FeatureMap { features } => at(features),
+        CheckKind::ForbidPattern { glob, exclude, .. }
+        | CheckKind::NoComments { glob, exclude }
+        | CheckKind::MaxLines { glob, exclude, .. } => {
+            at(glob);
+            exclude.iter_mut().for_each(at);
+        }
+        _ => {}
+    }
+    check
+}
+
 fn apply_exceptions(project: &LoadedProject, mut r: CheckResult, part_dir: &str) -> CheckResult {
+    let prefix = if part_dir == "." { String::new() } else { format!("{}/", norm(part_dir).trim_end_matches('/')) };
+    for finding in &mut r.findings {
+        finding.location = finding.location.take().map(|location| format!("{prefix}{location}"));
+    }
     if r.status != Status::Failed {
         return r;
     }
-    let prefix = if part_dir == "." { String::new() } else { format!("{}/", norm(part_dir).trim_end_matches('/')) };
     let mut remaining = Vec::new();
     let mut reasons = Vec::new();
     for f in r.findings.drain(..) {
         let covered = match &f.location {
             Some(loc) => {
                 let path = loc.split(':').next().unwrap_or(loc);
-                project.exceptions.covers(&r.standard, &format!("{prefix}{path}"))
+                project.exceptions.covers(&r.standard, &r.check, path)
             }
-            None => project.exceptions.for_standard(&r.standard),
+            None => project.exceptions.for_standard(&r.standard, &r.check),
         };
         match covered {
             Some(e) => reasons.push(e.reason.clone()),
@@ -356,7 +392,7 @@ fn run_check(
             }
             Ok(done(check, findings))
         }
-        CheckKind::ForbidPattern { glob, pattern, exclude } => {
+        CheckKind::ForbidPattern { glob, pattern, exclude, code_only } => {
             let re = compile(pattern)?;
             let matcher = files::glob(glob)?;
             let excl = files::globs(exclude)?;
@@ -366,9 +402,10 @@ fn run_check(
                     continue;
                 }
                 let Ok(text) = std::fs::read_to_string(part_root.join(&rel)) else { continue };
-                for (i, line) in text.lines().enumerate() {
+                let searched = if *code_only { code::production_code(&rel, &text) } else { None };
+                for (i, (line, original)) in searched.as_deref().unwrap_or(&text).lines().zip(text.lines()).enumerate() {
                     if re.is_match(line) {
-                        findings.push(finding(check, Some(format!("{rel}:{}", i + 1)), Some(line.trim().chars().take(160).collect())));
+                        findings.push(finding(check, Some(format!("{rel}:{}", i + 1)), Some(original.trim().chars().take(160).collect())));
                     }
                 }
             }
@@ -408,9 +445,14 @@ fn run_check(
             };
             let out = exec::run_command(&path, &run[1.min(run.len())..], &dir, timeout_secs.unwrap_or(600))?;
             if out.success {
-                Ok(done(check, vec![]))
-            } else {
-                Ok(done(check, vec![finding(check, None, Some(out.tail))]))
+                return Ok(done(check, vec![]));
+            }
+            match tools::missing_program(&out.tail) {
+                Some(program) if !opts.strict_tools => {
+                    let note = format!("'{program}' is not installed in this project; install it to run this check");
+                    Ok(result(check, Status::Skipped, vec![], Some(note)))
+                }
+                _ => Ok(done(check, vec![finding(check, None, Some(out.tail))])),
             }
         }
         CheckKind::NoSecrets => {

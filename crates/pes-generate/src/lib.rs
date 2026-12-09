@@ -197,7 +197,7 @@ pub fn plan(req: &Request) -> Result<Plan> {
                 .map_err(|e| PesError::invalid("template", format!("{}/ci/job.yml.jinja", plugin.root), e.to_string()))?;
             ci_jobs.push(rendered.trim_end().to_string());
         }
-        cfg_parts.push(Part { plugin: plugin.manifest.id.clone(), stack: stack.id.clone(), dir: dir.clone() });
+        cfg_parts.push(Part { plugin: plugin.manifest.id.clone(), stack: stack.id.clone(), dir: dir.clone(), source: None });
         plugin_versions.insert(plugin.manifest.id.clone(), plugin.manifest.version.clone());
         if !ecosystems.contains(&plugin.manifest.id) {
             ecosystems.push(plugin.manifest.id.clone());
@@ -420,6 +420,8 @@ struct Content<'a> {
 }
 
 pub struct AdoptRequest<'a> {
+    /// Per plugin, the folder that holds its code when it is not `src/`.
+    pub sources: BTreeMap<String, String>,
     pub bundle: &'a Bundle,
     pub registry: &'a Registry,
     pub plugins: &'a Plugins,
@@ -455,7 +457,8 @@ pub fn adopt_plan(req: &AdoptRequest) -> Result<Plan> {
         if default_profile.is_empty() {
             default_profile = stack.default_profile.clone();
         }
-        parts.push(Part { plugin: plugin_id.clone(), stack: stack.id.clone(), dir: dir.clone() });
+        let source = req.sources.get(plugin_id).cloned();
+        parts.push(Part { plugin: plugin_id.clone(), stack: stack.id.clone(), dir: dir.clone(), source });
         ecosystems.push(plugin_id.clone());
         plugin_versions.insert(plugin_id.clone(), plugin.manifest.version.clone());
         if let Some(snippet) = req.bundle.text(&format!("{}/ci/job.yml.jinja", plugin.root)) {

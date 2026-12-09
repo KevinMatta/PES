@@ -62,6 +62,41 @@ fn parse_major(s: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// The program a failed command could not find, as opposed to a program that ran and failed.
+pub fn missing_program(output: &str) -> Option<String> {
+    const SIGNS: [&str; 5] = [
+        r"Failed to spawn: `([^`]+)`\s+Caused by: program not found",
+        r"(?m)^[^\n]*python[^\n:]*: No module named ([\w.-]+)\s*$",
+        r"(?m)^error: no such (?:command|subcommand): `([^`]+)`",
+        r"(?m)^'([^'\n]+)' is not recognized as an internal or external command",
+        r"(?m)^(?:/bin/)?(?:ba)?sh: (?:line )?(?:\d+: )?([^:\n]+): (?:command )?not found",
+    ];
+    SIGNS.iter().find_map(|sign| {
+        let captures = regex::Regex::new(sign).ok()?.captures(output)?;
+        Some(captures.get(1)?.as_str().to_string())
+    })
+}
+
+#[cfg(test)]
+mod missing_program_tests {
+    use super::missing_program;
+
+    #[test]
+    fn recognises_a_tool_that_is_not_installed() {
+        let uv = "error: Failed to spawn: `ruff`\n  Caused by: program not found";
+        let module = "C:\\x\\python.exe: No module named mypy";
+        assert_eq!(missing_program(uv).as_deref(), Some("ruff"));
+        assert_eq!(missing_program(module).as_deref(), Some("mypy"));
+    }
+
+    #[test]
+    fn a_failing_test_that_cannot_import_the_app_is_still_a_failure() {
+        let output = "E   ModuleNotFoundError: No module named 'myapp'\n1 failed";
+        assert_eq!(missing_program(output), None);
+        assert_eq!(missing_program("3 failed, 2 passed"), None);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::parse_major;

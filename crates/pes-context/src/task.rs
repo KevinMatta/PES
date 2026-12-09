@@ -109,6 +109,7 @@ fn is_test(path: &str) -> bool {
     p.contains(".spec.")
         || p.contains(".test.")
         || p.contains("tests/")
+        || p.rsplit('/').next().is_some_and(|name| name.starts_with("test_"))
         || p.contains("/test/")
         || p.ends_with("tests.cs")
         || p.ends_with("test.cs")
@@ -151,6 +152,7 @@ fn score_file(f: &FileEntry, kws: &[String], text: &str) -> (u32, Vec<String>) {
 pub fn task_context(root: &Path, map: &RepoMap, task: &str, limit: usize, standards: &[&Standard], exceptions: &Exceptions) -> TaskContext {
     let kws = keywords(task);
     let mut ctx = TaskContext { keywords: kws.clone(), ..Default::default() };
+    ctx.constraints.extend(crate::map::unmapped_note(map));
     if kws.is_empty() {
         return ctx;
     }
@@ -257,7 +259,7 @@ pub fn task_context(root: &Path, map: &RepoMap, task: &str, limit: usize, standa
 
     // Constraints: exceptions touching the chosen files.
     for p in &ctx.files {
-        for e in exceptions.items.iter().filter(|e| exceptions.covers(&e.standard, &p.path).is_some()) {
+        for e in exceptions.items.iter().filter(|e| e.includes(&p.path)) {
             let c = format!("{}: exception for {} ({})", p.path, e.standard, e.reason);
             if !ctx.constraints.contains(&c) {
                 ctx.constraints.push(c);
