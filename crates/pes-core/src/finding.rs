@@ -46,6 +46,22 @@ pub struct CheckResult {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Report {
     pub results: Vec<CheckResult>,
+    /// Findings each exception (by index in `exceptions.toml`) covered in this run.
+    #[serde(default)]
+    pub covered: std::collections::BTreeMap<usize, usize>,
+    /// Baseline entries that now cover fewer findings than they allow.
+    #[serde(default)]
+    pub tightenable: Vec<Tightening>,
+}
+
+/// A baseline entry that can shrink: the ratchet only moves down.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tightening {
+    pub index: usize,
+    pub standard: String,
+    pub check: Option<String>,
+    pub from: usize,
+    pub to: usize,
 }
 
 impl Report {
@@ -61,6 +77,21 @@ impl Report {
     pub fn findings(&self) -> impl Iterator<Item = &Finding> {
         self.results.iter().flat_map(|r| r.findings.iter())
     }
+    /// Entries of the baseline that cover fewer findings than they allow. Only entries whose
+    /// check ran in this report are judged, so a fast run never flags a full-phase entry.
+    pub fn tightenings(&self, exceptions: &crate::Exceptions) -> Vec<Tightening> {
+        let mut out = Vec::new();
+        for (index, e) in exceptions.items.iter().enumerate() {
+            let Some(max) = e.max else { continue };
+            let ran = self.results.iter().any(|r| r.status != Status::Skipped && exceptions.speaks_of(index, &r.standard, &r.check));
+            let now = self.covered.get(&index).copied().unwrap_or(0);
+            if ran && now < max {
+                out.push(Tightening { index, standard: e.standard.clone(), check: e.check.clone(), from: max, to: now });
+            }
+        }
+        out
+    }
+
     /// A report is green when there are no failed checks.
     pub fn ok(&self) -> bool {
         self.count(Status::Failed) == 0

@@ -76,7 +76,8 @@ pub fn run_adopt(app: &App, a: AdoptArgs) -> Result<i32> {
 
     if a.baseline {
         let project = load_project(&root, &app.bundle)?;
-        let report = run(&app.env(), &project, &RunOptions { phase: Phase::Fast, ..Default::default() })?;
+        println!("\nRunning every check, builds and tests included, to record what fails today...");
+        let report = run(&app.env(), &project, &RunOptions { phase: Phase::Full, ..Default::default() })?;
         let entries = baseline_entries(&report.results, &today());
         if entries.is_empty() {
             println!("\nNo failing checks at adoption: no baseline needed.");
@@ -85,8 +86,10 @@ pub fn run_adopt(app: &App, a: AdoptArgs) -> Result<i32> {
             let existing = std::fs::read_to_string(&file).unwrap_or_default();
             std::fs::write(&file, existing + &entries.concat())?;
             println!("\nBaseline recorded for {} failing check(s). They show as EXEMPT; remove each entry as you fix it.", entries.len());
-            println!("Violations in other files still fail. New ones inside a listed file are not detected until its entry is removed.");
-            println!("Only the fast checks are recorded: builds, tests and audits that fail today still fail in `pes validate`.");
+            println!("Each entry has a ceiling (`max`): a new finding fails, a fixed one is dropped with `pes ratchet`.");
+            println!(
+                "Command checks (tests, audits) are counted as one finding: a different failure of the same command is not told apart."
+            );
         }
     }
     println!(
@@ -109,10 +112,11 @@ fn baseline_entries(results: &[CheckResult], date: &str) -> Vec<String> {
                 format!("paths = [{}]\n", list.join(", "))
             });
             format!(
-                "\n[[exception]]\nstandard = {}\ncheck = {}\n{paths}reason = \"baseline: pre-existing at adoption\"\ndate = {}\n",
+                "\n[[exception]]\nstandard = {}\ncheck = {}\n{paths}reason = \"baseline: pre-existing at adoption\"\ndate = {}\nmax = {}\n",
                 quoted(&r.standard),
                 quoted(&r.check),
-                quoted(date)
+                quoted(date),
+                r.findings.len()
             )
         })
         .collect()

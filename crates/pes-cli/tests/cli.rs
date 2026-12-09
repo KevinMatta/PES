@@ -351,6 +351,25 @@ fn adopt_puts_an_existing_repo_under_pes_without_touching_code() {
     assert!(v.stdout().contains("app/src/new.txt:1"), "{}", v.stdout());
     std::fs::remove_file(repo.join("app/src/new.txt")).unwrap();
 
+    // The entry has a ceiling: one more problem inside the listed file fails too.
+    assert!(exceptions.contains("max = 1"), "{exceptions}");
+    std::fs::write(
+        repo.join("app/src/notes.txt"),
+        "FIXME old debt
+FIXME one more
+",
+    )
+    .unwrap();
+    let v = pes(home.path(), &["validate", "--path", s(&repo)]);
+    assert_eq!(v.code(), 1, "{}", v.stdout());
+    assert!(v.stdout().contains("the baseline allows 1: 1 new"), "{}", v.stdout());
+    std::fs::write(
+        repo.join("app/src/notes.txt"),
+        "FIXME old debt
+",
+    )
+    .unwrap();
+
     // sync refuses to overwrite a hand-written AGENTS.md unless forced.
     assert_eq!(pes(home.path(), &["sync", "--path", s(&repo)]).code(), 1);
     assert_eq!(std::fs::read_to_string(repo.join("AGENTS.md")).unwrap(), "my own notes\n");
@@ -575,4 +594,71 @@ fn external_skills_manifest_is_pinned_and_listed_for_a_project() {
     assert!(!v.stdout().contains("taste-skill"), "frontend skills must not apply to a non-frontend project: {}", v.stdout());
     let unknown = pes(home.path(), &["skills", "install", "nope", "--path", s(&dir)]);
     assert_ne!(unknown.code(), 0);
+}
+
+fn with_baseline(max: usize, notes: &str) -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let (home, ws, dir) = project();
+    std::fs::write(dir.join("src/notes.txt"), notes).unwrap();
+    std::fs::write(
+        dir.join(".pes/exceptions.toml"),
+        format!(
+            "[[exception]]
+standard = \"PES-MINI-001\"
+check = \"mini.no-fixme\"
+paths = [\"src/notes.txt\"]
+reason = \"baseline\"
+date = \"2026-01-01\"
+max = {max}
+"
+        ),
+    )
+    .unwrap();
+    (home, ws, dir)
+}
+
+#[test]
+fn ratchet_lowers_the_baseline_and_drops_fixed_entries() {
+    let (home, _ws, dir) = with_baseline(
+        3,
+        "FIXME a
+FIXME b
+",
+    );
+    let v = pes(home.path(), &["validate", "--path", s(&dir)]);
+    assert_eq!(v.code(), 0, "{}", v.stdout());
+    assert!(v.stdout().contains("Baseline can shrink (1 entries)"), "{}", v.stdout());
+    assert_eq!(pes(home.path(), &["gate", "--path", s(&dir), "--skip-diff"]).code(), 1, "a stale ceiling blocks the gate");
+
+    assert_eq!(pes(home.path(), &["ratchet", "--path", s(&dir), "--dry-run"]).code(), 0);
+    assert!(std::fs::read_to_string(dir.join(".pes/exceptions.toml")).unwrap().contains("max = 3"), "dry run writes nothing");
+
+    assert_eq!(pes(home.path(), &["ratchet", "--path", s(&dir)]).code(), 0);
+    assert!(std::fs::read_to_string(dir.join(".pes/exceptions.toml")).unwrap().contains("max = 2"));
+    assert_eq!(pes(home.path(), &["gate", "--path", s(&dir), "--skip-diff"]).code(), 0);
+
+    std::fs::write(
+        dir.join("src/notes.txt"),
+        "clean
+",
+    )
+    .unwrap();
+    assert_eq!(pes(home.path(), &["ratchet", "--path", s(&dir)]).code(), 0);
+    assert!(!std::fs::read_to_string(dir.join(".pes/exceptions.toml")).unwrap().contains("PES-MINI-001"));
+    assert_eq!(pes(home.path(), &["validate", "--path", s(&dir)]).code(), 0);
+}
+
+#[test]
+fn ratchet_never_raises_the_ceiling() {
+    let (home, _ws, dir) = with_baseline(
+        1,
+        "FIXME a
+FIXME b
+FIXME c
+",
+    );
+    let v = pes(home.path(), &["validate", "--path", s(&dir)]);
+    assert_eq!(v.code(), 1, "{}", v.stdout());
+    assert!(v.stdout().contains("the baseline allows 1: 2 new"), "{}", v.stdout());
+    assert_eq!(pes(home.path(), &["ratchet", "--path", s(&dir)]).code(), 0);
+    assert!(std::fs::read_to_string(dir.join(".pes/exceptions.toml")).unwrap().contains("max = 1"));
 }

@@ -12,6 +12,10 @@ pub struct Exception {
     pub paths: Vec<String>,
     pub reason: String,
     pub date: String,
+    /// Ratchet: how many findings this entry may cover. More than this fails; fewer lets
+    /// `pes ratchet` lower it. Entries written by `adopt --baseline` always have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<usize>,
     /// Optional ADR reference, e.g. `docs/adr/0003-...md`.
     #[serde(default)]
     pub adr: Option<String>,
@@ -41,13 +45,20 @@ impl Exceptions {
         toml::from_str(text)
     }
 
-    /// Exception that covers a whole-project failure of this check, if any.
-    pub fn for_standard(&self, standard: &str, check: &str) -> Option<&Exception> {
-        self.items.iter().find(|e| e.matches(standard, check) && e.paths.is_empty())
+    /// Index of the exception that covers this check at `path`, or a whole-project failure when
+    /// `path` is `None`.
+    pub fn position(&self, standard: &str, check: &str, path: Option<&str>) -> Option<usize> {
+        self.items.iter().position(|e| {
+            e.matches(standard, check)
+                && match path {
+                    Some(path) => e.includes(path),
+                    None => e.paths.is_empty(),
+                }
+        })
     }
 
-    /// Exception that covers this check at `path`.
-    pub fn covers(&self, standard: &str, check: &str, path: &str) -> Option<&Exception> {
-        self.items.iter().find(|e| e.matches(standard, check) && e.includes(path))
+    /// Whether `result` is one this exception speaks about.
+    pub fn speaks_of(&self, index: usize, standard: &str, check: &str) -> bool {
+        self.items.get(index).is_some_and(|e| e.matches(standard, check))
     }
 }

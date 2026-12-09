@@ -36,7 +36,8 @@ Needs Rust to build. Generated projects need their own toolchains: .NET 10 SDK, 
 | `pes arch graph\|c4` | Module dependency graph (Mermaid) with cycle detection; C4 container overview with API contracts. |
 | `pes prompt "<task>"` | Cache-friendly layered prompt (static, semi-static, dynamic, task) with a stable-prefix hash. |
 | `pes workspace init\|status\|affected\|task\|validate` | Multi-repository work: dependency order, affected repos, cross-repo tasks, git worktrees. |
-| `pes adopt [--baseline]` | Put an existing repository under PES; record existing failures as tracked exceptions. |
+| `pes adopt [--baseline]` | Put an existing repository under PES; record existing failures (every check, builds and tests included) as exceptions with a ceiling. |
+| `pes ratchet [--dry-run]` | Lower the baseline to what still fails today and drop entries you fixed. It never raises a ceiling; `pes gate` fails while an entry can shrink. |
 | `pes skills list|install` | Recommended third-party skills (frontend design, Cloudflare security audit), pinned by commit, installed on demand. |
 | `pes mcp` | Read-only MCP server (stdio) exposing the same commands as tools. |
 | `pes metrics record\|report` | Record and summarise tokens, cost, retries, interventions — only what you provide, never estimated. |

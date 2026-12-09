@@ -82,7 +82,7 @@ finally { taskkill /T /F /PID $server.Id | Out-Null }
 Get-Content FEATURES.md
 Pause-Tour
 
-Step 'Adopt an existing project' 'Old problems are recorded as exceptions; new ones in other files still fail.'
+Step 'Adopt an existing project' 'Old problems are recorded with a ceiling: new ones fail, and ratchet locks in what you fix.'
 $old = Join-Path $work 'legacy'
 New-Item -ItemType Directory -Path $old, (Join-Path $old 'app') | Out-Null
 Set-Location $old
@@ -92,6 +92,9 @@ Show-Pes 8 adopt --baseline
 Show-Pes 0 validate --phase fast
 Set-Content app/new.py "print(eval('2 + 2'))"
 Show-Pes 0 validate --phase fast
+Remove-Item app/new.py
+Set-Content app/old.py 'value = 1'
+Show-Pes 0 ratchet
 Pause-Tour
 
 Step 'Add your own rules' 'A pack keeps a team''s standards in its own repository. This one is examples/pack-acme.'

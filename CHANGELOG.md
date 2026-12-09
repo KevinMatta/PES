@@ -20,6 +20,8 @@
 - Frontend templates ship an in-memory backend (`npm run api`) so the app and its flows run without a server.
 - `pes validate` shows three findings per check and one line for exemptions; `--all` lists everything.
 - `pes adopt --baseline` records one exception per failing check and file (`check`, `paths`), so violations in other files still fail. It used to exempt whole standards.
+- Ratchet: each baseline entry has a `max`; more findings than that fail, fewer let `pes ratchet` lower it, and `pes gate` fails while it can. `adopt --baseline` now runs every check, builds and tests included.
+- Golden tests: `crates/pes-cli/tests/golden.rs` generates every stack twice, requires identical files and compares their checksums with `tests/golden/` (`PES_UPDATE_GOLDEN=1` refreshes them after reviewing the diff).
 - `pes adopt` sets `source` when the code lives outside `src/`, and says which files the code rules do not read.
 - Checks: `code_only = true` ignores strings, comments and Rust test modules; a tool missing from the project is skipped, not failed; Python checks no longer create `.venv` or caches.
 - PES-SEC-012 and PES-SEC-004 now apply to Python (and 012 to Node): their checks never ran there.

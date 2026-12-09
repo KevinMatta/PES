@@ -11,6 +11,7 @@ mod gate;
 mod info;
 mod insight;
 mod mcp;
+mod ratchet;
 mod skills;
 mod standards;
 mod sync;
@@ -33,6 +34,7 @@ pub fn dispatch(cli: Cli) -> Result<i32> {
         Command::Update(a) => update::run(&app, a),
         Command::Adopt(a) => adopt::run_adopt(&app, a),
         Command::Gate(a) => gate::run_gate(&app, a),
+        Command::Ratchet(a) => ratchet::run_ratchet(&app, a),
         Command::Mcp(a) => mcp::run_mcp(a),
         Command::Workspace(a) => workspace::run_workspace(&app, a),
         Command::Prompt(a) => architecture::prompt(&app, a),

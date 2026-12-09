@@ -44,6 +44,9 @@ pub fn print_report(title: &str, report: &Report, registry: &Registry, all: bool
     } else if !exempt.is_empty() {
         println!("\nExempt: {} checks covered by .pes/exceptions.toml (add --all to list them)", exempt.len());
     }
+    if !report.tightenable.is_empty() {
+        println!("\nBaseline can shrink ({} entries): run `pes ratchet` to lock in what you fixed.", report.tightenable.len());
+    }
     let skipped: Vec<&CheckResult> = report.results.iter().filter(|r| r.status == Status::Skipped).collect();
     if !skipped.is_empty() {
         println!("\nSkipped ({}):", skipped.len());

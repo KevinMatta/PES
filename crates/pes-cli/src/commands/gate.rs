@@ -41,6 +41,15 @@ pub fn run_gate(app: &App, a: GateArgs) -> Result<i32> {
         println!("  {label:<30} {verdict}");
     }
 
+    if !project.exceptions.items.iter().any(|e| e.max.is_some()) {
+        println!("  {:<30} n/a (no baseline)", "Baseline ratchet");
+    } else if report.tightenable.is_empty() {
+        println!("  {:<30} PASS", "Baseline ratchet");
+    } else {
+        println!("  {:<30} FAIL: {} entries can shrink, run `pes ratchet`", "Baseline ratchet", report.tightenable.len());
+        ok = false;
+    }
+
     if a.skip_diff {
         println!("  {:<30} skipped (--skip-diff)", "Diff review");
     } else {

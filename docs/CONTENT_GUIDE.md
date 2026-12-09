@@ -124,7 +124,8 @@ Kinds (paths/globs are relative to the part directory; globs use forward slashes
 - `forbid_pattern`   `glob`, `pattern`, `exclude = [globs]`, `code_only` — no matching line anywhere (reported with `file:line`). `code_only = true` skips string contents, comments and Rust test items (cs, py, rs, ts, tsx); use it for rules about code constructs.
 - A glob that starts with `src/` follows the project's `source` folder when `.pes/pes.toml` sets one.
 - A standard's `applies_to` must cover the stacks whose checks reference it, directly or through their profile tags; otherwise the check never runs.
-- An exception in `.pes/exceptions.toml` may name one `check` of its standard, besides `paths`.
+- An exception in `.pes/exceptions.toml` may name one `check` of its standard, besides `paths`, and a `max`: the findings it may cover. Above it the check fails; `pes ratchet` lowers it.
+- Template changes move the checksums in `crates/pes-cli/tests/golden/`: review that diff and refresh it with `PES_UPDATE_GOLDEN=1 cargo test -p pes-cli --test golden`.
 - `max_lines`        `glob`, `max`, `exclude`.
 - `feature_map`      `features` (glob of page or endpoint files) — each belongs to a flow in `flows/` and `FEATURES.md` matches `pes flow map`.
 - `no_comments`      `glob`, `exclude` — C# only, parsed; allows `// why: <external constraint>`.

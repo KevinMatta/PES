@@ -46,6 +46,8 @@ pub enum Command {
     Context(ContextArgs),
     /// Pre-integration quality gate: full validation by stage plus diff review
     Gate(GateArgs),
+    /// Lower the baseline to what still fails today (never raises it)
+    Ratchet(RatchetArgs),
     /// Assemble a cache-friendly layered prompt (static, semi-static, dynamic, task)
     Prompt(PromptArgs),
     /// Architecture views: module graph, cycles, C4 overview
@@ -355,6 +357,15 @@ pub struct AdoptArgs {
     /// tracked and new violations are blocked
     #[arg(long)]
     pub baseline: bool,
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args)]
+pub struct RatchetArgs {
+    #[arg(long, default_value = ".")]
+    pub path: PathBuf,
+    /// Show what would change without writing
     #[arg(long)]
     pub dry_run: bool,
 }

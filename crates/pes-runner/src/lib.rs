@@ -24,6 +24,7 @@ use pes_core::{
 use pes_plugin::{active_standards, profiles::load_profile, CheckDef, CheckKind, Phase, Plugins};
 use pes_standards::Registry;
 use regex::Regex;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub struct Env<'a> {
@@ -139,9 +140,11 @@ pub fn run(env: &Env, project: &LoadedProject, opts: &RunOptions) -> Result<Repo
             }
             let moved = source.as_deref().map(|folder| relocated(check, folder));
             let result = run_check(env, project, opts, moved.as_ref().unwrap_or(check), &part_root, &dir, &mut file_cache)?;
-            report.results.push(apply_exceptions(project, result, &dir));
+            let result = apply_exceptions(project, result, &dir, &mut report.covered);
+            report.results.push(result);
         }
     }
+    report.tightenable = report.tightenings(&project.exceptions);
     Ok(report)
 }
 
@@ -229,7 +232,12 @@ fn relocated(check: &CheckDef, folder: &str) -> CheckDef {
     check
 }
 
-fn apply_exceptions(project: &LoadedProject, mut r: CheckResult, part_dir: &str) -> CheckResult {
+fn apply_exceptions(
+    project: &LoadedProject,
+    mut r: CheckResult,
+    part_dir: &str,
+    covered_total: &mut BTreeMap<usize, usize>,
+) -> CheckResult {
     let prefix = if part_dir == "." { String::new() } else { format!("{}/", norm(part_dir).trim_end_matches('/')) };
     for finding in &mut r.findings {
         finding.location = finding.location.take().map(|location| format!("{prefix}{location}"));
@@ -239,17 +247,30 @@ fn apply_exceptions(project: &LoadedProject, mut r: CheckResult, part_dir: &str)
     }
     let mut remaining = Vec::new();
     let mut reasons = Vec::new();
+    let mut covered: BTreeMap<usize, usize> = BTreeMap::new();
     for f in r.findings.drain(..) {
-        let covered = match &f.location {
-            Some(loc) => {
-                let path = loc.split(':').next().unwrap_or(loc);
-                project.exceptions.covers(&r.standard, &r.check, path)
+        let path = f.location.as_deref().map(|loc| loc.split(':').next().unwrap_or(loc));
+        match project.exceptions.position(&r.standard, &r.check, path) {
+            Some(index) => {
+                *covered.entry(index).or_default() += 1;
+                reasons.push(project.exceptions.items[index].reason.clone());
             }
-            None => project.exceptions.for_standard(&r.standard, &r.check),
-        };
-        match covered {
-            Some(e) => reasons.push(e.reason.clone()),
             None => remaining.push(f),
+        }
+    }
+    for (&index, &count) in &covered {
+        *covered_total.entry(index).or_default() += count;
+        let entry = &project.exceptions.items[index];
+        if let Some(max) = entry.max.filter(|max| count > *max) {
+            remaining.push(Finding {
+                standard: r.standard.clone(),
+                check: r.check.clone(),
+                severity: Severity::Error,
+                message: format!("{count} findings, the baseline allows {max}: {} new.", count - max),
+                fix: Some("Fix the new findings; the baseline only goes down (`pes ratchet` lowers it after you fix old ones).".into()),
+                location: entry.paths.first().cloned(),
+                detail: None,
+            });
         }
     }
     if remaining.is_empty() && !reasons.is_empty() {
